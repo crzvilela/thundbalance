@@ -13,6 +13,8 @@ import { API_URL, ADMIN_EMAIL } from '../config'
 import { authFetch } from '../api/authFetch'
 import { resolveImageUrl } from '../api/landingPage'
 import { uploadProfilePhoto } from '../api/profilePhoto'
+import { prepareImage } from '../utils/prepareImage'
+import { formatBytes } from '../utils/prepareImageCore'
 import { useI18n } from '../i18n/I18nContext'
 import { useRoles } from '../roles/rolesContext'
 import { DEFAULT_TAX_ID_TYPE, normalizeTaxId } from '../utils/taxId'
@@ -56,6 +58,7 @@ function Profile() {
   const [preview, setPreview] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [compressed, setCompressed] = useState('')     // "the photo weighed 8,2 MB; it was compressed to 140 KB"
   const fileInput = useRef(null)
 
   useEffect(() => {
@@ -138,17 +141,29 @@ function Profile() {
     event.target.value = ''
     if (!file) return
     setError(''); setNotice('')
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('pf_err_image'); return
+    setCompressed('')
+    // the photo is made small here first (a phone photo of several MB is fine); the server checks and optimises it again
+    let prepared
+    setUploading(true); setNotice('pf_up_preparing')
+    try {
+      prepared = await prepareImage(file, { slot: 'avatar' })
+    } catch (err) {
+      setUploading(false); setNotice('')
+      setError(err?.code === 'format' || err?.code === 'gif' ? 'pf_err_format' : 'pf_err_shrink'); return
     }
-    setPreview(URL.createObjectURL(file)); setUploading(true)
+    setNotice('')
+    setPreview(URL.createObjectURL(prepared.blob))
     try {
       const currentUser = auth.currentUser
       if (!currentUser) throw new Error('pf_err_signin')
       const token = await currentUser.getIdToken()
       const photoUrl = await uploadProfilePhoto({
-        apiUrl: API_URL, userId: profile.id, token, file,
+        apiUrl: API_URL, userId: profile.id, token, file: prepared.blob, onWaking: () => setNotice('pf_up_waking'),
       })
+      setNotice('')
+      if (prepared.bytes < prepared.originalBytes) {
+        setCompressed(t('pf_photo_compressed').replace('{from}', formatBytes(prepared.originalBytes, language)).replace('{to}', formatBytes(prepared.bytes, language)))
+      }
       setProfile(previous => ({ ...previous, foto: photoUrl }))
       setDraft(previous => ({ ...previous, foto: photoUrl }))
       try {
@@ -176,7 +191,7 @@ function Profile() {
         <TempPasswordNotice showLink={false} />
         <PageHeader tone="muted" eyebrow={t('pf_eyebrow')} title={t('pf_title')} subtitle={t('pf_intro')} />
         {error && <div role="alert" className="mb-6 rounded-xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-200">{t(error)}{!profile && !loading && <Button variant="plain" size="none" onClick={() => window.location.reload()} className="ml-4 underline">{t('pg_try_again')}</Button>}</div>}
-        {notice && <div role="status" className="mb-6 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">{t(notice)}</div>}
+        {(notice || compressed) && <div role="status" className="mb-6 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-4 text-sm text-emerald-200">{notice && t(notice)}{compressed && <span className="block">{compressed}</span>}</div>}
         {loading && <Card plain radius="sm" role="status" className="p-10 text-gray-400">{t('pf_loading')}</Card>}
         {profile && <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
           <Card as="aside" className="self-start overflow-hidden">
@@ -188,7 +203,7 @@ function Profile() {
               <h2 className="break-words text-2xl font-semibold">{name}</h2>
               <p className="mt-2 break-all text-sm text-gray-400">{profile.email || user?.email}</p>
               {isAdmin && <span className="mt-4 inline-block rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs text-emerald-300">{t('pf_admin')}</span>}
-              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadPhoto} aria-label={t('pf_upload_aria')} className="hidden" />
+              <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" onChange={uploadPhoto} aria-label={t('pf_upload_aria')} className="hidden" />
               <Button onClick={() => fileInput.current?.click()} disabled={uploading || saving} className="mt-6 w-full">{uploading ? t('pf_uploading') : t('pf_change_photo')}</Button>
               <p className="mt-3 text-xs text-hint">{t('pf_photo_hint')}</p>
               <div className="mt-7 border-t border-line pt-6 text-left">

@@ -4,7 +4,11 @@ import { get360Layout } from '../../utils/responsiveLayout'
 import { getPath } from '../../utils/objectPath'
 import { resolveText, setTextForLanguage } from '../../utils/multilingual'
 import { useI18n } from '../../i18n/I18nContext'
-import { resolveImageUrl, uploadLandingImage, uploadLandingVideo } from '../../api/landingPage'
+import { resolveImageUrl } from '../../api/landingPage'
+import ImageUploadStatus from './ImageUploadStatus'
+import ImageOptionsFields from './ImageOptionsFields'
+import { metaOf } from '../../utils/responsiveImage'
+import { useImageUpload, useVideoUpload } from './useImageUpload'
 import { isKnownEmbedProvider } from '../../utils/videoEmbed'
 import { SECTION_LABELS, SECTION_TYPE_INFO, makeDefaultServiceItem, makeDefaultTestimonialMedia } from '../../content/defaultContent'
 import ConfirmDialog from './ConfirmDialog'
@@ -250,26 +254,19 @@ function SectionPanel({ sectionKey, onClose }) {
 
 function SectionBackgroundFields({ sectionKey, background, updateField }) {
   const bg = background || {}
+  const { content } = useLandingContent()
   const path = `sections.${sectionKey}.background`
   const bgType = bg.type || (bg.image ? 'image' : 'color')
-  const [uploading, setUploading] = useState(false)
+  const upload = useImageUpload('background')
   const [pendingImage, setPendingImage] = useState(null)
   const inputRef = useRef(null)
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setUploading(true)
-    try {
-      const url = await uploadLandingImage(file)
-      setPendingImage(url)
-    } catch (err) {
-      console.error(err)
-      alert('Could not upload image. Please try a smaller file.')
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ''
-    }
+    if (inputRef.current) inputRef.current.value = ''       // the same file can be chosen again
+    const url = await upload.run(file)
+    if (url) setPendingImage(url)
   }
 
   const confirmPendingImage = () => {
@@ -321,8 +318,8 @@ function SectionBackgroundFields({ sectionKey, background, updateField }) {
           )}
 
           <ButtonRow>
-            <SmallButton onClick={() => inputRef.current?.click()} disabled={uploading}>
-              {uploading ? 'Uploading…' : pendingImage ? 'Upload Different Image' : 'Upload Image'}
+            <SmallButton onClick={() => inputRef.current?.click()} disabled={upload.busy}>
+              {upload.busy ? 'Uploading…' : pendingImage ? 'Upload Different Image' : 'Upload Image'}
             </SmallButton>
             {bg.image && !pendingImage && (
               <SmallButton variant="danger" onClick={() => updateField(`${path}.image`, null)}>
@@ -331,6 +328,7 @@ function SectionBackgroundFields({ sectionKey, background, updateField }) {
             )}
           </ButtonRow>
           <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+          <ImageUploadStatus upload={upload} />
 
           {pendingImage && (
             <ButtonRow>
@@ -345,6 +343,17 @@ function SectionBackgroundFields({ sectionKey, background, updateField }) {
             options={POSITION_OPTIONS}
             onChange={(v) => updateField(`${path}.position`, v)}
           />
+
+          <ColorField
+            label="Overlay Color"
+            value={bg.overlayColor || '#000000'}
+            onChange={(v) => updateField(`${path}.overlayColor`, v)}
+          />
+          <ImageOptionsFields
+            background imageUrl={resolveImageUrl(bg.image)} meta={metaOf(content, bg.image)} options={bg}
+            overlayColor={bg.overlayColor || '#000000'} textColor={content.sections?.[sectionKey]?.textColor || '#ffffff'}
+            onChange={(key, value) => updateField(`${path}.${key}`, value)}
+          />
         </>
       )}
 
@@ -352,7 +361,7 @@ function SectionBackgroundFields({ sectionKey, background, updateField }) {
         <VideoFields path={`${path}.video`} video={bg.video} updateField={updateField} />
       )}
 
-      {(bgType === 'image' || bgType === 'video') && (
+      {bgType === 'video' && (
         <>
           <ColorField
             label="Overlay Color"
@@ -379,23 +388,18 @@ function VideoFields({ path, video, updateField }) {
   const v = video || {}
   const isEmbed = v.sourceType === 'embed'
   const [uploading, setUploading] = useState(false)
+  const videoUpload = useVideoUpload()
   const [pendingUpload, setPendingUpload] = useState(null)
   const inputRef = useRef(null)
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
+    if (inputRef.current) inputRef.current.value = ''
     setUploading(true)
-    try {
-      const url = await uploadLandingVideo(file)
-      setPendingUpload(url)
-    } catch (err) {
-      console.error(err)
-      alert(err.status === 415 ? err.message : 'Could not upload video. Please try a smaller file.')
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ''
-    }
+    const url = await videoUpload.run(file)
+    setUploading(false)
+    if (url) setPendingUpload(url)
   }
 
   const confirmPendingUpload = () => {
@@ -435,6 +439,7 @@ function VideoFields({ path, video, updateField }) {
             )}
           </ButtonRow>
           <input ref={inputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleUpload} />
+          <ImageUploadStatus upload={videoUpload} />
 
           {pendingUpload && (
             <>
@@ -474,7 +479,7 @@ function AboutTextFields({ sectionKey, section, updateField }) {
   const { device } = useLandingContent()
   const carousel = section.carousel || []
 
-  const [uploading, setUploading] = useState(false)
+  const upload = useImageUpload('card')
   const [deleteIndex, setDeleteIndex] = useState(null)
   const inputRef = useRef(null)
 
@@ -483,17 +488,9 @@ function AboutTextFields({ sectionKey, section, updateField }) {
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setUploading(true)
-    try {
-      const url = await uploadLandingImage(file)
-      updateField(carouselPath, [...carousel, { image: url, caption: '' }])
-    } catch (err) {
-      console.error(err)
-      alert('Could not upload image. Please try a smaller file.')
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ''
-    }
+    if (inputRef.current) inputRef.current.value = ''       // the same file can be chosen again
+    const url = await upload.run(file)
+    if (url) updateField(carouselPath, [...carousel, { image: url, caption: '' }])
   }
 
   const removePhoto = (index) => {
@@ -588,11 +585,12 @@ function AboutTextFields({ sectionKey, section, updateField }) {
       ))}
 
       <ButtonRow>
-        <SmallButton onClick={() => inputRef.current?.click()} disabled={uploading}>
-          {uploading ? 'Uploading…' : '+ Add Photo'}
+        <SmallButton onClick={() => inputRef.current?.click()} disabled={upload.busy}>
+          {upload.busy ? 'Uploading…' : '+ Add Photo'}
         </SmallButton>
       </ButtonRow>
       <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+      <ImageUploadStatus upload={upload} />
 
       <ConfirmDialog
         open={deleteIndex !== null}
@@ -690,23 +688,15 @@ function VideoBlockSectionFields({ sectionKey, section, updateField }) {
 // doesn't have its own click-to-select canvas slot until it's actually set
 // — the admin adds it here first, then it becomes a normal EditableImage.
 function OptionalImageField({ path, image, updateField, label = 'Content Image' }) {
-  const [uploading, setUploading] = useState(false)
+  const upload = useImageUpload('card')
   const inputRef = useRef(null)
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setUploading(true)
-    try {
-      const url = await uploadLandingImage(file)
-      updateField(path, url)
-    } catch (err) {
-      console.error(err)
-      alert('Could not upload image. Please try a smaller file.')
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ''
-    }
+    if (inputRef.current) inputRef.current.value = ''       // the same file can be chosen again
+    const url = await upload.run(file)
+    if (url) updateField(path, url)
   }
 
   return (
@@ -722,8 +712,8 @@ function OptionalImageField({ path, image, updateField, label = 'Content Image' 
       )}
 
       <ButtonRow>
-        <SmallButton onClick={() => inputRef.current?.click()} disabled={uploading}>
-          {uploading ? 'Uploading…' : image ? 'Replace Image' : 'Add Image'}
+        <SmallButton onClick={() => inputRef.current?.click()} disabled={upload.busy}>
+          {upload.busy ? 'Uploading…' : image ? 'Replace Image' : 'Add Image'}
         </SmallButton>
         {image && (
           <SmallButton variant="danger" onClick={() => updateField(path, null)}>
@@ -732,6 +722,7 @@ function OptionalImageField({ path, image, updateField, label = 'Content Image' 
         )}
       </ButtonRow>
       <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+      <ImageUploadStatus upload={upload} />
     </>
   )
 }
@@ -823,6 +814,8 @@ function TestimonialsMediaFields({ sectionKey, content, updateField }) {
   const [draftClientName, setDraftClientName] = useState('')
   const [draftCaption, setDraftCaption] = useState('')
   const [uploading, setUploading] = useState(false)
+  const videoUpload = useVideoUpload()
+  const upload = useImageUpload('card')
   const [deleteIndex, setDeleteIndex] = useState(null)
   const inputRef = useRef(null)
 
@@ -838,17 +831,17 @@ function TestimonialsMediaFields({ sectionKey, content, updateField }) {
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setUploading(true)
-    try {
-      const url = draftType === 'video' ? await uploadLandingVideo(file) : await uploadLandingImage(file)
-      setDraftUrl(url)
-    } catch (err) {
-      console.error(err)
-      alert(err.status === 415 ? err.message : 'Could not upload file. Please try a smaller one.')
-    } finally {
-      setUploading(false)
+    if (draftType !== 'video') {
       if (inputRef.current) inputRef.current.value = ''
+      const url = await upload.run(file)
+      if (url) setDraftUrl(url)
+      return
     }
+    if (inputRef.current) inputRef.current.value = ''
+    setUploading(true)
+    const url = await videoUpload.run(file)
+    setUploading(false)
+    if (url) setDraftUrl(url)
   }
 
   const confirmAdd = () => {
@@ -940,11 +933,12 @@ function TestimonialsMediaFields({ sectionKey, content, updateField }) {
                 <img src={resolveImageUrl(draftUrl)} alt="" className="w-full h-24 object-cover rounded-lg mb-2 border border-white/10" />
               )}
               <ButtonRow>
-                <SmallButton onClick={() => inputRef.current?.click()} disabled={uploading}>
-                  {uploading ? 'Uploading…' : draftUrl ? 'Replace Image' : 'Upload Image'}
+                <SmallButton onClick={() => inputRef.current?.click()} disabled={upload.busy}>
+                  {upload.busy ? 'Uploading…' : draftUrl ? 'Replace Image' : 'Upload Image'}
                 </SmallButton>
               </ButtonRow>
               <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+              <ImageUploadStatus upload={upload} />
             </>
           ) : (
             <>
@@ -967,6 +961,7 @@ function TestimonialsMediaFields({ sectionKey, content, updateField }) {
                     </SmallButton>
                   </ButtonRow>
                   <input ref={inputRef} type="file" accept="video/mp4,video/webm,video/quicktime" className="hidden" onChange={handleUpload} />
+                  <ImageUploadStatus upload={videoUpload} />
                   {draftUrl && <p className="text-[11px] text-emerald-400 mb-3">Video uploaded.</p>}
                 </>
               ) : (
@@ -1069,23 +1064,15 @@ function ImagePanel({ selection, onClose }) {
   const stored = getPath(content, selection.path, null)
   const currentUrl = resolveImageUrl(stored)
   const styleObj = selection.styleObj ? getPath(content, selection.styleObj, {}) : null
-  const [uploading, setUploading] = useState(false)
+  const upload = useImageUpload(selection.path === 'sections.navbar.logoImage' ? 'logo' : 'card')
   const inputRef = useRef(null)
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setUploading(true)
-    try {
-      const url = await uploadLandingImage(file)
-      updateField(selection.path, url)
-    } catch (err) {
-      console.error(err)
-      alert('Could not upload image. Please try a smaller file.')
-    } finally {
-      setUploading(false)
-      if (inputRef.current) inputRef.current.value = ''
-    }
+    if (inputRef.current) inputRef.current.value = ''       // the same file can be chosen again
+    const url = await upload.run(file)
+    if (url) updateField(selection.path, url)
   }
 
   return (
@@ -1101,8 +1088,8 @@ function ImagePanel({ selection, onClose }) {
       )}
 
       <ButtonRow>
-        <SmallButton onClick={() => inputRef.current?.click()} disabled={uploading}>
-          {uploading ? 'Uploading…' : 'Replace Image'}
+        <SmallButton onClick={() => inputRef.current?.click()} disabled={upload.busy}>
+          {upload.busy ? 'Uploading…' : 'Replace Image'}
         </SmallButton>
         {stored && (
           <SmallButton variant="danger" onClick={() => updateField(selection.path, null)}>
@@ -1111,10 +1098,16 @@ function ImagePanel({ selection, onClose }) {
         )}
       </ButtonRow>
       <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
+      <ImageUploadStatus upload={upload} />
 
       <p className="text-[11px] text-gray-500 mt-2">
         Removing an image restores the original default image for this element.
       </p>
+
+      <ImageOptionsFields
+        imageUrl={currentUrl} meta={metaOf(content, stored)} options={getPath(content, `${selection.path}Options`, {}) || {}}
+        onChange={(key, value) => updateField(`${selection.path}Options.${key}`, value)}
+      />
 
         </> },
         { key: 'position', label: t('ed_tab_position'), node: <>
@@ -1183,22 +1176,26 @@ function TestimonialMediaPanel({ selection, onClose }) {
   const isVideo = item.type === 'video'
   const isVideoUpload = isVideo && item.videoSourceType === 'upload'
   const [uploading, setUploading] = useState(false)
+  const videoUpload = useVideoUpload()
+  const upload = useImageUpload('card')
   const inputRef = useRef(null)
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
-    setUploading(true)
-    try {
-      const url = isVideo ? await uploadLandingVideo(file) : await uploadLandingImage(file)
-      updateField(`${selection.path}.url`, url)
-      if (isVideo) updateField(`${selection.path}.videoSourceType`, 'upload')
-    } catch (err) {
-      console.error(err)
-      alert(err.status === 415 ? err.message : 'Could not upload file. Please try a smaller one.')
-    } finally {
-      setUploading(false)
+    if (!isVideo) {
       if (inputRef.current) inputRef.current.value = ''
+      const url = await upload.run(file)
+      if (url) updateField(`${selection.path}.url`, url)
+      return
+    }
+    if (inputRef.current) inputRef.current.value = ''
+    setUploading(true)
+    const url = await videoUpload.run(file)
+    setUploading(false)
+    if (url) {
+      updateField(`${selection.path}.url`, url)
+      updateField(`${selection.path}.videoSourceType`, 'upload')
     }
   }
 
@@ -1238,8 +1235,8 @@ function TestimonialMediaPanel({ selection, onClose }) {
             <img src={resolveImageUrl(item.url)} alt="" className="w-full h-32 object-cover rounded-lg mb-3 border border-white/10" />
           )}
           <ButtonRow>
-            <SmallButton onClick={() => inputRef.current?.click()} disabled={uploading}>
-              {uploading ? 'Uploading…' : `Replace ${isVideo ? 'Video' : 'Image'}`}
+            <SmallButton onClick={() => inputRef.current?.click()} disabled={uploading || upload.busy}>
+              {uploading || upload.busy ? 'Uploading…' : `Replace ${isVideo ? 'Video' : 'Image'}`}
             </SmallButton>
           </ButtonRow>
           <input
@@ -1249,6 +1246,8 @@ function TestimonialMediaPanel({ selection, onClose }) {
             className="hidden"
             onChange={handleUpload}
           />
+          {!isVideo && <ImageUploadStatus upload={upload} />}
+          {isVideo && <ImageUploadStatus upload={videoUpload} />}
         </>
       ) : (
         <TextField

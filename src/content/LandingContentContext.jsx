@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, useReducer } from 'react'
+import { pruneImageMeta } from '../utils/responsiveImage'
 import { defaultContent, SECTION_TYPE_DEFAULTS } from './defaultContent'
 import { deepMerge, deepClone, setPath } from '../utils/objectPath'
 import { migrateLegacyTypography } from '../utils/typography'
@@ -288,7 +289,7 @@ export function LandingContentProvider({ mode = 'view', version = 'published', p
   const save = useCallback(async () => {
     setSaving(true)
     try {
-      await saveDraftContent(content)
+      await saveDraftContent(pruneImageMeta(content))          // the metadata of images nothing uses any more is dropped
       writeCachedContent('draft', content)
       setDirty(false)
       setLastSavedAt(new Date())
@@ -303,8 +304,8 @@ export function LandingContentProvider({ mode = 'view', version = 'published', p
     if (unlabeled.length) throw Object.assign(new Error('contact_labels_empty'), { code: 'contact_labels_empty', problems: unlabeled })
     setPublishing(true)
     try {
-      await saveDraftContent(content)
-      await publishContentApi(content)
+      await saveDraftContent(pruneImageMeta(content))          // the metadata of images nothing uses any more is dropped
+      await publishContentApi(pruneImageMeta(content))
       // Refresh the public-site cache so the next visit/reload shows what was
       // just published immediately, not the previous version.
       writeCachedContent('published', content)

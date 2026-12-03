@@ -9,6 +9,7 @@
   check of uploaded videos (check_video).
 """
 import ipaddress
+import hashlib
 import logging
 import mimetypes
 import os
@@ -490,7 +491,7 @@ def register_upload_routes(app, upload_dir):
 
     # Declared BEFORE the static mount, so the database wins; old files (and videos) still come from the disk.
     @app.get("/uploads/{name}")
-    def serve_upload(name: str):
+    def serve_upload(name: str, request: Request):
         if "/" in name or "\\" in name or name.startswith("."):
             raise HTTPException(status_code=404, detail="Not found")
         try:
@@ -505,7 +506,11 @@ def register_upload_routes(app, upload_dir):
         except Exception:  # noqa: BLE001 - the database is down: try the disk
             row = None
         if row:
-            return Response(content=bytes(row[1]), media_type=row[0], headers={"Cache-Control": "public, max-age=31536000, immutable"})
+            data = bytes(row[1])
+            headers = {"Cache-Control": "public, max-age=31536000, immutable", "ETag": f'"{hashlib.sha256(data).hexdigest()[:32]}"'}
+            if request.headers.get("if-none-match") == headers["ETag"]:
+                return Response(status_code=304, headers=headers)
+            return Response(content=data, media_type=row[0], headers=headers)
         path = os.path.join(upload_dir, name)
         if os.path.isfile(path):
             from fastapi.responses import FileResponse

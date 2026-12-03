@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { resolveImageUrl } from '../../api/landingPage'
 import { VideoMedia } from './EditableVideo'
 import OptimizedPicture from '../OptimizedPicture'
+import { useLandingContent } from '../../content/LandingContentContext'
+import { imageAttributes, metaOf } from '../../utils/responsiveImage'
 
 // Inline style for a section's solid background color. Sections keep their
 // existing Tailwind bg-* class as the default look — we only override it
@@ -50,6 +52,7 @@ function OverlayLayer({ background }) {
 export function SectionBackgroundImage({ background, fallbackSrc, wrapperClassName = '', imageClassName = '', priority = false }) {
   const bg = background || {}
   const [loadedImage, setLoadedImage] = useState(null)
+  const { content } = useLandingContent()
 
   if (bg.type === 'video') {
     if (!bg.video?.url) return null
@@ -64,18 +67,36 @@ export function SectionBackgroundImage({ background, fallbackSrc, wrapperClassNa
 
   const imageUrl = resolveImageUrl(bg.image) || fallbackSrc
   if (!imageUrl) return null
+  // an upload with copies for phones: srcset, size, colour / preview while loading, focal point, black and white (responsiveImage.js).
+  // A background is decorative unless the admin says otherwise. Old images and the bundled one are drawn as before.
+  const meta = bg.image ? metaOf(content, bg.image) : null
+  const responsive = imageAttributes({ url: bg.image, meta, options: bg, sizes: '100vw', fallbackPosition: bg.position || 'center', resolve: resolveImageUrl })
+  const alt = bg.decorative === false ? String(bg.alt || '').slice(0, 200) : ''
 
   return (
     <div className={`absolute inset-0 -z-10 overflow-hidden pointer-events-none ${wrapperClassName}`}>
-      {fallbackSrc && imageUrl !== fallbackSrc && loadedImage !== imageUrl && (
+      {/* the bundled image under an upload while it loads; an upload with its colour and preview does not need it (less to download) */}
+      {fallbackSrc && !meta && imageUrl !== fallbackSrc && loadedImage !== imageUrl && (
         <img src={fallbackSrc} alt="" aria-hidden="true"
           style={{ objectPosition: bg.position || 'center' }}
           className={`absolute inset-0 w-full h-full object-cover ${imageClassName}`} />
       )}
-      <OptimizedPicture
+      {meta ? (
+        <img key={imageUrl} src={imageUrl} {...responsive.attributes} alt={alt} aria-hidden={alt ? undefined : 'true'}
+          loading={priority ? 'eager' : 'lazy'} decoding="async" {...(priority ? { fetchPriority: 'high' } : {})}
+          onLoad={() => setLoadedImage(imageUrl)}
+          onError={event => {
+            if (!fallbackSrc || event.currentTarget.dataset.fallbackApplied) return
+            event.currentTarget.dataset.fallbackApplied = 'true'
+            event.currentTarget.removeAttribute('srcset')
+            event.currentTarget.src = fallbackSrc
+          }}
+          style={responsive.style}
+          className={`absolute inset-0 w-full h-full object-cover ${imageClassName}`} />
+      ) : <OptimizedPicture
         key={imageUrl}
         src={imageUrl}
-        alt=""
+        alt={alt}
         priority={priority}
         onLoad={() => setLoadedImage(imageUrl)}
         onError={event => {
@@ -83,9 +104,9 @@ export function SectionBackgroundImage({ background, fallbackSrc, wrapperClassNa
           event.currentTarget.dataset.fallbackApplied = 'true'
           event.currentTarget.src = fallbackSrc
         }}
-        style={{ objectPosition: bg.position || 'center' }}
+        style={responsive.style.filter || bg.focal ? responsive.style : { objectPosition: bg.position || 'center' }}
         className={`absolute inset-0 w-full h-full object-cover ${imageClassName}`}
-      />
+      />}
       <OverlayLayer background={bg} />
     </div>
   )

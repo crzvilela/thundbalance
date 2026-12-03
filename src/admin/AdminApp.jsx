@@ -20,6 +20,7 @@ const Messages = lazy(() => import('./pages/Messages'))
 const AdminNotFound = lazy(() => import('./AdminNotFound'))
 const SystemStatus = lazy(() => import('./pages/SystemStatus'))
 const LegalTexts = lazy(() => import('./pages/LegalTexts'))
+const ImageOptimizer = lazy(() => import('./pages/ImageOptimizer'))
 const TrainerPanelView = lazy(() => import('./pages/TrainerPanelView'))
 
 export default function AdminApp({ base }) {
@@ -52,6 +53,7 @@ export default function AdminApp({ base }) {
           <Route path="videos" element={<Videos />} />
           <Route path="messages" element={<Messages />} />
           <Route path="system" element={<SystemStatus />} />
+          <Route path="images" element={<ImageOptimizer />} />
           <Route path="legal" element={<LegalTexts />} />
           <Route path="*" element={<AdminNotFound />} />
         </Route>

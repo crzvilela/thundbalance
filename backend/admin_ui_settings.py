@@ -48,7 +48,7 @@ MENU_KEYS = tuple(key for keys in MENU_GROUPS.values() for key in keys) + ("cust
 # configuration without the new keys is still valid: they take their default position).
 OVERVIEW_KEYS = ("today_strip", "today_sessions", "alerts", "deletions", "stat_clients", "stat_sessions", "stat_pending", "week", "pending", "business", "upcoming", "quick")
 PROTECTED_OVERVIEW_KEYS = ("today_strip", "alerts", "deletions")    # what the admin must always see: what to do today, the warnings, the deletion requests
-PAGE_KEYS = ("overview", "requests", "trials", "messages", "sent-messages", "clients", "calendar", "schedule", "trainers", "plans", "videos", "system", "legal")
+PAGE_KEYS = ("overview", "requests", "trials", "messages", "sent-messages", "clients", "calendar", "schedule", "trainers", "plans", "videos", "system", "legal", "images")
 
 # Reorderable blocks of a page, by group (keep in step with src/admin/uiRegistry.js: BLOCKS). A block moves only inside its own group.
 BLOCK_GROUPS = {

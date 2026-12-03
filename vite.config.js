@@ -46,10 +46,10 @@ export default defineConfig({
         // code, and a page downloads only the ones it uses (the calendar and the phone-number library are not part of the landing page).
         advancedChunks: {
           groups: [
-            { name: 'react-vendor', test: /node_modules[\/](react|react-dom|scheduler|react-router|react-router-dom)[\/]/, priority: 10 },
-            { name: 'firebase', test: /node_modules[\/](@firebase|firebase|idb)[\/]/ },
-            { name: 'fullcalendar', test: /node_modules[\/](@fullcalendar|preact)[\/]/ },
-            { name: 'phone-numbers', test: /node_modules[\/]libphonenumber-js[\/]/ },
+            { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/, priority: 10 },
+            { name: 'firebase', test: /node_modules[\\/](@firebase|firebase|idb)[\\/]/ },
+            { name: 'fullcalendar', test: /node_modules[\\/](@fullcalendar|preact)[\\/]/ },
+            { name: 'phone-numbers', test: /node_modules[\\/]libphonenumber-js[\\/]/ },
           ],
         },
       },

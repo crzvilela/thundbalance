@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException, Depends, Header, Request, Response
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends, Header, Request, Response
 
 import os
 import hashlib
@@ -38,6 +38,8 @@ import landing_limits
 import photo_urls
 import keepalive
 import landing_pricing
+import images
+import landing_images
 import legal
 import monitoring
 import monitoring_routes
@@ -105,6 +107,8 @@ web_safety.start_error_reporting()
 # The interactive API docs list every route: only on request (ENABLE_API_DOCS=1), never in production.
 _DOCS = os.getenv("ENABLE_API_DOCS", "").strip() == "1"
 app = FastAPI(docs_url="/docs" if _DOCS else None, redoc_url=None, openapi_url="/openapi.json" if _DOCS else None)
+# the body of the image upload is cut off at its limit while it arrives (before the form is read and before the login is checked)
+app.add_middleware(images.UploadBodyLimit, paths=("/landing-page/upload-image", r"/profile/\d+/photo"))
 web_safety.register_safety(app)
 challenge.register_challenge_routes(app)
 
@@ -426,6 +430,7 @@ def _log_email_status():
 register_contact_routes(app, require_admin)
 register_trial_confirmation_routes(app)
 register_client_account_routes(app, require_admin, require_client)
+landing_images.register_image_routes(app, require_admin)          # /admin/images: heavy images, optimise / undo, space used
 legal.register_legal_routes(app, require_admin)                     # /legal (public), /admin/legal/* (company data and legal texts)
 monitoring_routes.register_monitoring_routes(app, require_admin)      # /client-errors/report, /health/ready, /admin/system-errors
 admin_overview.register_overview_routes(app, require_admin)                 # /admin/overview/today (the "Hoy" screen in one request)
@@ -525,8 +530,6 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 web_safety.register_upload_routes(app, UPLOAD_DIR)         # images live in the database; the disk only keeps older files and videos
 app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
-
-MAX_IMAGE_SIZE_BYTES = 8 * 1024 * 1024  # 8MB
 
 MAX_VIDEO_SIZE_BYTES = web_safety.MAX_VIDEO_BYTES  # 300MB — raised from 50MB, phone-recorded workout clips were hitting the old limit
 
@@ -1553,10 +1556,13 @@ def admin_sessions():
 
 @app.post("/profile/{user_id}/photo")
 async def upload_profile_photo(user_id: int, file: UploadFile = File(...), claims=Depends(require_account)):
-    contents = await file.read(5 * 1024 * 1024 + 1)
-    if len(contents) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Image must be smaller than 5MB")
-    extension = web_safety.check_image(file.filename, contents)
+    # The same barrier as the landing images (images.py): up to 15 MB, checked, turned, 800 px, WebP, no metadata (no GPS position).
+    sent = await images.to_temporary_file(file)
+    try:
+        result = await run_in_threadpool(images.process_in_turn, sent, "avatar")
+    finally:
+        images.remove(sent)
+    contents, extension = result["data"], result["extension"]
     conn = get_connection()
     cursor = conn.cursor()
     destination = None
@@ -3066,15 +3072,18 @@ def reset_landing_page(version: str = "draft"):
 
 
 @app.post("/landing-page/upload-image", dependencies=[Depends(require_admin)])
-async def upload_landing_page_image(file: UploadFile = File(...)):
-
-    contents = await file.read(MAX_IMAGE_SIZE_BYTES + 1)
-
-    if len(contents) > MAX_IMAGE_SIZE_BYTES:
-        raise HTTPException(status_code=400, detail="Image is too large (max 8MB)")
-
-    extension = web_safety.check_image(file.filename, contents)       # extension AND first bytes, no .svg
-    return {"url": web_safety.save_upload(f"{uuid.uuid4().hex}{extension}", contents)}
+async def upload_landing_page_image(file: UploadFile = File(...), slot: str = Form("card")):
+    # images.py: up to 15 MB read in chunks, checked by its bytes, turned, shrunk to the place it goes to (`slot`), saved as WebP without
+    # any metadata, at most two at a time and outside the event loop. The stored name is made here: the name sent is never used.
+    # The big places also get smaller copies for phones (srcset), the average colour and a tiny preview (landing_images.py).
+    sent = await images.to_temporary_file(file)
+    try:
+        original_bytes = os.path.getsize(sent)
+        result = await run_in_threadpool(images.process_in_turn, sent, slot)
+    finally:
+        images.remove(sent)
+    stored = await run_in_threadpool(landing_images.store, result)
+    return {**stored, "original_bytes": original_bytes}
 
 
 @app.post("/landing-page/upload-video", dependencies=[Depends(require_admin)])

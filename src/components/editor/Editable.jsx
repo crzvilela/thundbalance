@@ -12,6 +12,7 @@ import './Typography.css'
 import { useLayoutItem } from './useLayoutItem'
 import OptimizedPicture from '../OptimizedPicture'
 import { bundledImage } from '../../utils/bundledImage'
+import { altOf, imageAttributes, metaOf } from '../../utils/responsiveImage'
 
 function buildInlineStyle(styleObj) {
   if (!styleObj) return undefined
@@ -231,11 +232,18 @@ export function EditableImage({
   styleObj,
   label,
   movable = true,
-  srcOverride
+  srcOverride,
+  sizes = '(min-width: 768px) 50vw, 100vw',
+  priority = false
 }) {
   const { content, isEditMode, select, selection } = useLandingContent()
   const stored = getPath(content, path, null)
   const src = srcOverride || resolveImageUrl(stored) || defaultSrc
+  // an upload with copies for phones, a focal point, black and white, a text alternative (responsiveImage.js); old images are unchanged
+  const options = getPath(content, `${path}Options`, null)
+  const meta = srcOverride ? null : metaOf(content, stored)
+  const responsive = imageAttributes({ url: stored, meta, options, sizes, resolve: resolveImageUrl })
+  const altText = altOf(options, alt)
   const handleImageError = (event) => {
     // Keep the bundled image visible if an old uploaded file is unavailable.
     const img = event.currentTarget
@@ -255,8 +263,12 @@ export function EditableImage({
   if (!isEditMode) {
     const classes = `${containerClassName} ${imageClassName} ${layout.className}`
     // the images the site ships come as AVIF / WebP with their size and load lazily; anything else is drawn exactly as before
-    if (bundledImage(src)) return <OptimizedPicture src={src} onError={handleImageError} alt={alt} sizes="(min-width: 768px) 33vw, 100vw" style={{ ...inlineStyle, ...layout.style }} className={classes} />
-    return <img src={src} onError={handleImageError} alt={alt} style={{ ...inlineStyle, ...layout.style }} className={classes} />
+    if (bundledImage(src)) return <OptimizedPicture src={src} onError={handleImageError} alt={altText} sizes="(min-width: 768px) 33vw, 100vw" style={{ ...responsive.style, ...inlineStyle, ...layout.style }} className={classes} />
+    if (meta) {
+      return <img src={src} {...responsive.attributes} loading={priority ? 'eager' : 'lazy'} decoding="async" {...(priority ? { fetchPriority: 'high' } : {})}
+        onError={handleImageError} alt={altText} style={{ ...responsive.style, ...inlineStyle, ...layout.style }} className={classes} />
+    }
+    return <img src={src} onError={handleImageError} alt={altText} style={{ ...responsive.style, ...inlineStyle, ...layout.style }} className={classes} />
   }
 
   return (
@@ -273,7 +285,8 @@ export function EditableImage({
         src={src}
         draggable={false}
         onError={handleImageError}
-        alt={alt}
+        alt={altText}
+        style={{ objectPosition: responsive.style.objectPosition, filter: responsive.style.filter }}
         className={`${imageClassName} transition ${
           isSelected ? 'ring-2 ring-emerald-400 ring-inset' : 'group-hover/img:ring-2 group-hover/img:ring-emerald-400/60 group-hover/img:ring-inset'
         }`}

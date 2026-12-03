@@ -26,6 +26,7 @@ idna==3.18
 lxml==6.1.1
 more-itertools==11.1.0
 phonenumbers==9.0.41
+pillow==12.3.0
 premailer==3.10.0
 proto-plus==1.28.0
 protobuf==7.35.1

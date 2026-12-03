@@ -5,7 +5,8 @@ import {
   createTrainingVideo, deleteTrainingVideo, fetchTrainingVideos,
   reorderTrainingVideos, updateTrainingVideo
 } from '../../api/trainingVideos'
-import { uploadLandingVideo } from '../../api/landingPage'
+import ImageUploadStatus from '../../components/editor/ImageUploadStatus'
+import { useVideoUpload } from '../../components/editor/useImageUpload'
 import { resolveText } from '../../utils/multilingual'
 import { useAdminText } from '../useAdminText'
 import { useToast } from '../toastContext'
@@ -30,6 +31,7 @@ export default function Videos() {
   const [editingId, setEditingId] = useState(null) // null | 'new' | video id
   const [form, setForm] = useState(EMPTY_FORM)
   const [uploading, setUploading] = useState(false)
+  const videoUpload = useVideoUpload()
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
@@ -60,16 +62,11 @@ export default function Videos() {
   const upload = async (event) => {
     const file = event.target.files?.[0]
     if (!file) return
+    if (fileInput.current) fileInput.current.value = ''
     setUploading(true)
-    try {
-      const url = await uploadLandingVideo(file)
-      setForm(current => ({ ...current, video_url: url }))
-    } catch (error) {
-      toast.push(t(error?.status === 415 ? 'vd_upload_format' : 'vd_upload_error'), 'error')
-    } finally {
-      setUploading(false)
-      if (fileInput.current) fileInput.current.value = ''
-    }
+    const url = await videoUpload.run(file)                 // progress, cancel and the reason of a failure are shown under the button
+    setUploading(false)
+    if (url) setForm(current => ({ ...current, video_url: url }))
   }
 
   const save = async () => {
@@ -181,6 +178,7 @@ export default function Videos() {
         <Button variant="secondary" onClick={() => fileInput.current?.click()} loading={uploading} disabled={saving}>
           {uploading ? t('vd_uploading') : form.video_url ? t('vd_replace') : t('vd_upload')}
         </Button>
+        <ImageUploadStatus upload={videoUpload} />
         {form.video_url && (
           <div className="mt-5">
             <p className="mb-2 text-xs text-emerald-400">{t('vd_uploaded')}</p>

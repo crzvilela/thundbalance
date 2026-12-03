@@ -181,6 +181,9 @@ export function ToggleField({ value, onChange, label }) {
       <span className="text-xs uppercase tracking-wider text-gray-400">{label}</span>
       <button
         type="button"
+        role="switch"
+        aria-checked={Boolean(value)}
+        aria-label={label}
         onClick={() => onChange(!value)}
         className={`w-11 h-6 rounded-full transition relative ${value ? 'bg-emerald-500' : 'bg-white/10'}`}
       >

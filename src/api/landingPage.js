@@ -1,5 +1,9 @@
 import { API_URL } from '../config'
 import { adminFetch } from './admin'
+import { sendImage, UploadError } from './imageUpload'
+import { loadAuthModule } from '../firebase/session'
+import { prepareImage } from '../utils/prepareImage'
+import { metaFromUpload } from '../utils/responsiveImage'
 
 const WAKING = new Set([502, 503, 504])
 const RETRY_WAIT_MS = [2000, 4000, 8000]
@@ -69,24 +73,32 @@ export async function resetLandingContent(version = 'draft') {
   return response.json()
 }
 
-export async function uploadLandingImage(file) {
-  const formData = new FormData()
-  formData.append('file', file)
-
-  const response = await adminFetch(`${API_URL}/landing-page/upload-image`, {
-    method: 'POST',
-    body: formData
+// A landing image: shrunk in the browser (prepareImage.js), sent with progress and cancel (imageUpload.js), checked and optimised again by
+// the server. `slot`: 'background' | 'card' | 'logo'. Returns { url, originalBytes, bytes }.
+export async function uploadLandingImage(file, { slot = 'card', onPrepared, onProgress, onWaking, signal } = {}) {
+  const prepared = await prepareImage(file, { slot })
+  if (signal?.aborted) throw new UploadError('cancelled')
+  onPrepared?.(prepared)
+  const { auth } = await loadAuthModule()
+  if (!auth.currentUser) throw new UploadError('session')
+  const data = await sendImage(`${API_URL}/landing-page/upload-image`, prepared.blob, {
+    slot, onProgress, onWaking, signal, getToken: (renew) => auth.currentUser.getIdToken(renew)
   })
+  return { url: resolveImageUrl(data.url), originalBytes: prepared.originalBytes, bytes: data.bytes || prepared.bytes, meta: metaFromUpload(data) }
+}
 
-  if (!response.ok) {
-    throw new Error(`Failed to upload image (${response.status})`)
-  }
-
-  const data = await response.json()
+// A video (stored as it is: 300 MB at most, checked by the server) with progress, cancel and one retry while the server wakes up.
+export async function uploadLandingVideo(file, { onProgress, onWaking, signal } = {}) {
+  const { auth } = await loadAuthModule()
+  if (!auth.currentUser) throw new UploadError('session')
+  const data = await sendImage(`${API_URL}/landing-page/upload-video`, file, {
+    video: true, onProgress, onWaking, signal, getToken: (renew) => auth.currentUser.getIdToken(renew)
+  })
   return resolveImageUrl(data.url)
 }
 
-export async function uploadLandingVideo(file) {
+// the old sender (no progress): kept for nothing else to break; unused by the panel
+export async function uploadLandingVideoPlain(file) {
   const formData = new FormData()
   formData.append('file', file)
 

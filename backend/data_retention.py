@@ -134,6 +134,11 @@ def run_daily():
     result["erasures"] = client_erasure.retry_pending()
     result["retention"] = run_retention()
     result["monitoring"] = monitoring.run_daily()                    # old resolved errors out, the daily summary of new ones
+    try:
+        import landing_images
+        result["unused_images"] = landing_images.cleanup_unused()      # landing images no version of the content mentions
+    except Exception as error:  # noqa: BLE001
+        logger.error("unused images could not be cleaned: %s", type(error).__name__)
     retention = result["retention"]
     logger.info(
         "daily job: rate_limit_rows=%d erasures_retried=%d erasures_finished=%d retention=%s contact_messages=%s trial_sessions=%s email_log=%s",

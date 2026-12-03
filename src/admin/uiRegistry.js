@@ -82,7 +82,8 @@ export const PAGES = [
   { key: 'plans', titleKey: 'cat_title', subtitleKey: 'cat_sub' },
   { key: 'videos', titleKey: 'videos_title', subtitleKey: 'vd_sub' },
   { key: 'system', titleKey: 'sys_title', subtitleKey: 'sys_sub' },
-  { key: 'legal', titleKey: 'lt_title', subtitleKey: 'lt_sub' }
+  { key: 'legal', titleKey: 'lt_title', subtitleKey: 'lt_sub' },
+  { key: 'images', titleKey: 'img_title', subtitleKey: 'img_sub' }
 ]
 
 export const MENU_KEYS = MENU_ITEMS.map(item => item.key)

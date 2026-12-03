@@ -5,6 +5,9 @@ import { useAdminResource } from '../useAdminResource'
 import { useToast } from '../toastContext'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui'
 import AccessPath from '../AccessPath'
+import { Link } from 'react-router-dom'
+import { adminUrl } from '../adminUrl'
+import { formatBytes } from '../../utils/prepareImageCore'
 
 // "Estado del sistema": the errors of the site that were recorded (monitoring.py). Only types, places and counts: never personal data.
 const FILTERS = ['', 'new', 'seen', 'resolved']
@@ -14,6 +17,7 @@ export default function SystemStatus() {
   const { t, language } = useAdminText()
   const toast = useToast()
   const [filter, setFilter] = useState('')
+  const storage = useAdminResource('/admin/images/usage')
   const resource = useAdminResource(`/admin/system-errors${filter ? `?status=${filter}` : ''}`)
   const items = resource.data?.items || []
   const summary = resource.data?.summary
@@ -32,6 +36,13 @@ export default function SystemStatus() {
     <div className="admin-fade">
       <PageHeader pageKey="system" title={t('sys_title')} subtitle={t('sys_sub')}
         actions={<Button variant="secondary" onClick={resource.reload}>{t('sys_refresh')}</Button>} />
+
+      {storage.data && (
+        <p role={storage.data.warning ? 'alert' : 'status'} className={`mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-2.5 text-sm ${storage.data.warning ? 'border-amber-400/30 bg-amber-400/10 text-amber-100' : 'border-white/10 text-gray-300'}`}>
+          <span>{t('img_space')}: <strong className="tabular-nums">{formatBytes(storage.data.total_bytes, language)}</strong> / {formatBytes(storage.data.warn_bytes, language)}{storage.data.warning ? ` · ${t('img_space_warning')}` : ''}</span>
+          <Link to={adminUrl('/images')} className="font-semibold underline underline-offset-2 hover:text-white">{t('img_open')}</Link>
+        </p>
+      )}
 
       <AccessPath />
 

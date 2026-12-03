@@ -56,6 +56,7 @@ function Services({ sectionId }) {
                 containerClassName="w-full h-72 overflow-hidden"
                 imageClassName="w-full h-72 object-cover hover:scale-110 transition duration-700"
                 label={`Service ${index + 1} Image`}
+                sizes="(min-width: 768px) 33vw, 100vw"
               />
 
               <div className="p-10">

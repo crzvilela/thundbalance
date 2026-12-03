@@ -53,7 +53,7 @@ test('without a configuration the overview, the pages and the button are the ori
   assert.deepEqual(resolvePageText({}, 'requests', 'Requests', 'sub'), { title: 'Requests', subtitle: 'sub' })
   assert.deepEqual(resolvePageText({}, 'not-in-the-registry', 'T', 'S'), { title: 'T', subtitle: 'S' })
   assert.equal(resolveCustomizeLabel({}), '')
-  assert.equal(PAGES.length, 13)
+  assert.equal(PAGES.length, 14)
   assert.equal(OVERVIEW_CARDS.length, 12)
 })
 
