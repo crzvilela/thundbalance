@@ -15,19 +15,21 @@ from safe_log import log_error, safe_error
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
+from api_models import In, Short, Code, Ids
+
 
 logger = logging.getLogger("thundbalance.bulk")
 
 MAX_IDS = 200
 
 
-class BulkPayload(BaseModel):
-    action: str
-    ids: list[int] = Field(default_factory=list)
+class BulkPayload(In):
+    action: Code
+    ids: Ids = Field(default_factory=list)
     # clients: archive with their future sessions, and the extra confirmations of the destructive ones
     cancel_future_sessions: bool = False
     confirm_cancel: bool = False
-    confirm_word: str = ""
+    confirm_word: Short = ""
 
 
 def clean_ids(ids):

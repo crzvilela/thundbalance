@@ -12,6 +12,8 @@ const store = vi.hoisted(() => ({ today: null, todayStatus: 200, settings: {}, c
 vi.mock('../firebase/session', () => ({ loadAuthModule: async () => ({ auth: { currentUser: { email: 'david@admin.es', getIdToken: async () => 'token' } } }) }))
 vi.mock('../firebase/auth', () => ({ auth: { currentUser: { email: 'david@admin.es' } } }))
 vi.mock('firebase/auth', () => ({ signOut: vi.fn() }))
+// the server says who the administrator is (GET /me/roles): here, the signed-in account is
+vi.mock('../roles/rolesContext', () => ({ useRoles: () => ({ status: 'ready', roles: { is_admin: true }, isTrainer: false, isTrainerOnly: false, reload: () => {} }) }))
 
 const FAKE = 'fakepath0123ab'                       // a made-up panel path: the real one is a secret and is never written in the code
 

@@ -13,7 +13,11 @@ import os
 import uuid
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated
+
+from pydantic import Field
+
+from api_models import In
 from starlette.concurrency import run_in_threadpool
 
 import images
@@ -235,9 +239,8 @@ def confirm(names):
     return kept
 
 
-class NamesPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    names: list[str] = Field(min_length=1, max_length=200)
+class NamesPayload(In):
+    names: list[Annotated[str, Field(max_length=120)]] = Field(min_length=1, max_length=200)
 
 
 def _clean_names(names):

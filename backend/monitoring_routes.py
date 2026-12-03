@@ -6,6 +6,8 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from api_models import In
+
 import monitoring
 import web_safety
 from database import get_connection
@@ -27,8 +29,7 @@ class ClientErrorReport(BaseModel):
     release: str = Field(default="", max_length=40)
 
 
-class StatusPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class StatusPayload(In):
     status: str = Field(max_length=10)
 
 

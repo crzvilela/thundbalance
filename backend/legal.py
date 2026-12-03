@@ -15,7 +15,9 @@ import re
 from datetime import date
 
 from fastapi import Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
+
+from api_models import In
 
 import data_retention
 import validators
@@ -228,8 +230,7 @@ def get_admin():
 
 
 # ---------------------------------------------------------------------------------------------------------------- writing
-class SettingsPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class SettingsPayload(In):
     holder: str = Field(default="", max_length=150)
     tax_id: str = Field(default="", max_length=30)
     address: str = Field(default="", max_length=250)
@@ -244,8 +245,7 @@ class SettingsPayload(BaseModel):
     reviewed: bool = False
 
 
-class DocumentPayload(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class DocumentPayload(In):
     body: str = Field(max_length=BODY_MAX)
 
 

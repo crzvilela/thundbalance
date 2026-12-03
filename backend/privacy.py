@@ -33,6 +33,8 @@ from emails import team_emails
 from emails.transport import send_email_async
 from safe_log import log_error
 from web_safety import SharedRateLimit
+from api_models import In
+
 
 logger = logging.getLogger("thundbalance.privacy")
 
@@ -228,11 +230,11 @@ def _state(row):
     return {"id": row[0], "status": row[1], "created_at": _jsonable(row[2]), "handled_at": _jsonable(row[3]), "reason": row[4]}
 
 
-class ConfirmPayload(BaseModel):
+class ConfirmPayload(In):
     confirm: bool = False
 
 
-class RejectPayload(BaseModel):
+class RejectPayload(In):
     reason: str = Field(default="", max_length=200)
 
 

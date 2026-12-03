@@ -20,6 +20,8 @@ from pydantic import BaseModel
 import calendar_reconcile
 from database import get_connection
 from emails.dates import now_madrid
+from api_models import In, Code
+
 
 # 12 colours that read well on the dark background (and on white): fixed, in this order.
 PALETTE = [
@@ -87,8 +89,8 @@ def ensure_columns_once():
             ensure_columns()
 
 
-class ColorPayload(BaseModel):
-    color: str
+class ColorPayload(In):
+    color: Code
 
 
 def _hhmm(value):

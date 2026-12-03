@@ -17,7 +17,6 @@ from pydantic import BaseModel, StrictBool
 from database import get_connection, run_read
 import schedule_cache
 from fastapi.exceptions import RequestValidationError
-from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -38,6 +37,7 @@ import landing_limits
 import photo_urls
 import keepalive
 import landing_pricing
+import api_guard
 import images
 import landing_images
 import legal
@@ -97,8 +97,9 @@ from availability import (
 )
 from google.auth.transport.requests import Request as GoogleAuthRequest
 from google.oauth2 import id_token
-
-
+from pydantic import Field
+from api_models import Challenge, In, Name, Email, Short, Note, Url, Token, Code, Day, Hour, Id, Ids, Recipients
+from typing import Annotated
 
 
 # Application logs go to the console at INFO (ids and outcomes, never names or e-mails).
@@ -110,7 +111,16 @@ _DOCS = os.getenv("ENABLE_API_DOCS", "").strip() == "1"
 app = FastAPI(docs_url="/docs" if _DOCS else None, redoc_url=None, openapi_url="/openapi.json" if _DOCS else None)
 # the body of the image upload is cut off at its limit while it arrives (before the form is read and before the login is checked)
 app.add_middleware(images.UploadBodyLimit, paths=("/landing-page/upload-image", r"/profile/\d+/photo"))
+# any other body over 1 MB is refused with 413 (api_guard.py), also when it comes in chunks without a Content-Length
+app.add_middleware(api_guard.BodyLimit)
 web_safety.register_safety(app)
+
+
+@app.middleware("http")
+async def client_write_pace(request: Request, call_next):
+    """The writes of a signed-in person are limited per account and per address, in the database (api_guard.py): 429 + Retry-After."""
+    refused = await api_guard.write_limited(request)
+    return refused if refused is not None else await call_next(request)
 challenge.register_challenge_routes(app)
 
 # Sites allowed to call this API from a browser. Extra ones (the final domain)
@@ -133,10 +143,7 @@ app.add_middleware(
 async def validation_error_without_input(request, exc):
     """422 for a malformed body, without FastAPI's default echo of the offending
     input (it could repeat a document number or an address)."""
-    return JSONResponse(
-        status_code=422,
-        content={"detail": [{"loc": list(e.get("loc", [])), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()]},
-    )
+    return JSONResponse(status_code=422, content={"detail": api_guard.validation_detail(exc.errors())})
 
 
 # A path or a method that does not exist answers in the same shape as the errors of the routes ({"detail": {"code", "message"}}, the message in
@@ -156,7 +163,9 @@ async def http_error_in_the_common_shape(request, exc):
             request.state.generic_404 = True               # a path that does not exist: the scan guard counts it (admin_access.py)
         return JSONResponse(status_code=exc.status_code, content={"detail": {"code": known[0], "message": known[2]}},
                             headers=getattr(exc, "headers", None))
-    return await http_exception_handler(request, exc)
+    # every other error, in the one shape {"detail": {"code", "message", ...}} (a plain text becomes the message; the status is kept)
+    return JSONResponse(status_code=exc.status_code, content={"detail": api_guard.common_shape(exc.status_code, exc.detail)},
+                        headers=getattr(exc, "headers", None))
 
 
 @app.exception_handler(Exception)
@@ -168,7 +177,10 @@ async def unexpected_error_without_details(request, exc):
 
 
 FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "thundbalance").strip()
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "david@admin.es").strip().casefold()
+# The ONE administrator account. No address is written in the code: without ADMIN_EMAIL nobody is the administrator (a warning at start).
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().casefold()
+if not ADMIN_EMAIL:
+    logging.getLogger("thundbalance.accounts").warning("ADMIN_EMAIL is not set: NOBODY can use the admin panel until it is")
 firebase_token_request = GoogleAuthRequest()
 
 
@@ -225,6 +237,8 @@ def require_admin(authorization: str | None = Header(default=None)):
     token_email = str(claims.get("email", "")).strip().casefold()
     if not ADMIN_EMAIL or token_email != ADMIN_EMAIL:
         raise HTTPException(status_code=403, detail="Administrator access required")
+    if not is_email_verified(claims):                      # the e-mail of the administrator's login must be verified
+        raise HTTPException(status_code=403, detail={"code": "email_not_verified", "message": "Verifica tu correo para entrar al panel. / Verify your e-mail to use the panel."})
     _check_revocation(token, strict=True)
 
     return claims
@@ -263,7 +277,7 @@ def _authorization_is_admin(authorization):
         return False
     if claims.get("iss") != f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}":
         return False
-    return bool(ADMIN_EMAIL) and str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL
+    return bool(ADMIN_EMAIL) and str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL and is_email_verified(claims)
 
 
 _NOT_FOUND_PATH = "/__not_found__"
@@ -445,7 +459,7 @@ privacy.register_privacy_routes(
 
 
 def _is_admin(claims):
-    return str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL
+    return bool(ADMIN_EMAIL) and str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL
 
 
 def is_email_verified(decoded_token):
@@ -790,112 +804,112 @@ def ensure_legal_tables():
         print(f"legal tables could not be created: {type(error).__name__}")
 
 
-class LandingContentPayload(BaseModel):
-    content: dict[str, Any]
+class LandingContentPayload(In):
+    content: dict[str, Any]          # its size, depth and texts are limited by landing_limits.py
 
 
-class UserCreate(BaseModel):
-    challenge: str | None = None          # solved anti-robot challenge (challenge.py): needed only when the profile is new
+class UserCreate(In):
+    challenge: Challenge | None = None          # solved anti-robot challenge (challenge.py): needed only when the profile is new
     # proof of the privacy consent given when registering (only the version of the text; the date is the server's)
     privacy_consent: StrictBool | None = None
-    consent_version: str | None = None
-    firebase_uid: str
-    nome: str
-    email: str
-    foto: str | None = None
-    telefone: str | None = None
-    codigo_pais: str | None = None
-    cidade: str | None = None
-    morada: str | None = None
-    cep: str | None = None
+    consent_version: Code | None = None
+    firebase_uid: Token
+    nome: Name | None = None
+    email: Email
+    foto: Url | None = None
+    telefone: Code | None = None
+    codigo_pais: Code | None = None
+    cidade: Short | None = None
+    morada: Short | None = None
+    cep: Code | None = None
 
 
-class UpdateSession(BaseModel):
-    session_date: str
-    session_time: str
+class UpdateSession(In):
+    session_date: Day
+    session_time: Hour
 
 
-class UpdateProfile(BaseModel):
-    telefone: str
-    codigo_pais: str
-    cidade: str
-    morada: str
-    cep: str
+class UpdateProfile(In):
+    telefone: Code
+    codigo_pais: Code
+    cidade: Short
+    morada: Short
+    cep: Code
     # invoicing, all optional: not sent = unchanged, empty text = cleared
-    tax_id_type: str | None = None
-    tax_id: str | None = None
-    country: str | None = None
+    tax_id_type: Code | None = None
+    tax_id: Code | None = None
+    country: Code | None = None
 
 
-class TrialSessionCreate(BaseModel):
-    challenge: str | None = None          # solved anti-robot challenge (challenge.py)
+class TrialSessionCreate(In):
+    challenge: Challenge | None = None          # solved anti-robot challenge (challenge.py)
     # the box "I have read and accept the Privacy policy" and the version of the text; health_consent is the extra box for the
     # rehabilitation / injury goal (data about health: explicit consent)
     privacy_consent: StrictBool | None = None
-    consent_version: str | None = None
+    consent_version: Code | None = None
     health_consent: StrictBool | None = None
     # Language the visitor had on the site (en | es | ca); anything else is stored as 'en'.
-    lang: str | None = None
+    lang: Code | None = None
     # Hidden field real visitors never fill; bots usually do.
-    tb_hp: str | None = None
-    full_name: str
-    email: str
-    phone: str
-    age: int | None = None
-    birth_date: str | None = None
-    goal: str = ""
-    goals: list[str] | None = None
-    experience: str
-    session_date: str
-    session_time: str
+    tb_hp: Short | None = None
+    full_name: Name
+    email: Email
+    phone: Code
+    age: Annotated[int, Field(ge=0, le=150)] | None = None
+    birth_date: Day | None = None
+    goal: Note = ""
+    goals: Annotated[list[Short], Field(max_length=20)] | None = None
+    experience: Short
+    session_date: Day
+    session_time: Hour
     # individual (default) | dual; a dual trial needs the second person (the price is worked out by the server)
-    session_type: str | None = None
-    second_person_name: str | None = None
-    second_person_email: str | None = None
+    session_type: Code | None = None
+    second_person_name: Name | None = None
+    second_person_email: Email | None = None
 
 
-class ClientRequestCreate(BaseModel):
+class ClientRequestCreate(In):
     privacy_consent: StrictBool | None = None
-    consent_version: str | None = None
-    user_id: int | None = None
-    pack_id: int                       # a pack of the catalogue (GET /pricing)
-    sessions_per_week: int
+    consent_version: Code | None = None
+    user_id: Id | None = None
+    pack_id: Id                        # a pack of the catalogue (GET /pricing)
+    sessions_per_week: Annotated[int, Field(ge=1, le=7)]
     # one entry per training day, each with ITS hour and (optionally) ITS trainer; as many entries as sessions per week
-    schedule: list[pack_schedule.ScheduleEntry]
-    session_type: str | None = None
-    second_person_name: str | None = None
-    second_person_email: str | None = None
+    schedule: Annotated[list[pack_schedule.ScheduleEntry], Field(max_length=7)]
+    session_type: Code | None = None
+    second_person_name: Name | None = None
+    second_person_email: Email | None = None
 
 
-class ApproveRequest(BaseModel):
-    request_id: int
+class ApproveRequest(In):
+    request_id: Id
     # the final schedule, one entry per day with its hour and trainer (the admin may adjust what the client asked for)
-    schedule: list[pack_schedule.ScheduleEntry]
-    start_date: str
-    pack_id: int | None = None         # another catalogue pack than the one requested
-    sessions_per_week: int | None = None
+    schedule: Annotated[list[pack_schedule.ScheduleEntry], Field(max_length=7)]
+    start_date: Day
+    pack_id: Id | None = None         # another catalogue pack than the one requested
+    sessions_per_week: Annotated[int, Field(ge=1, le=7)] | None = None
     # Pack summary email: the client ALWAYS gets it; `extra_recipients` get it in BCC (max 5, validated by the server).
     # email_client / email_extra are the older names and are still read (email_client is ignored).
     email_client: bool = True
-    email_extra: list[str] | None = None
-    extra_recipients: list[str] | None = None
+    email_extra: Recipients | None = None
+    extra_recipients: Recipients | None = None
     allow_conflicts: bool = False      # create it although the trainer is busy / outside their hours ("Crear igualmente")
     allow_overlaps: bool = False       # continue although the client gets two sessions at the same time
     # the client sees the events in THEIR Google Calendar (a guest of each event); off = no guests
     share_calendar: bool = True
 
 
-class NewPack(BaseModel):
-    pack_id: int
-    sessions_per_week: int
-    schedule: list[pack_schedule.ScheduleEntry]      # one entry per training day: weekday, hour and trainer
-    start_date: str
-    session_type: str | None = None
-    second_person_name: str | None = None
-    second_person_email: str | None = None
+class NewPack(In):
+    pack_id: Id
+    sessions_per_week: Annotated[int, Field(ge=1, le=7)]
+    schedule: Annotated[list[pack_schedule.ScheduleEntry], Field(max_length=7)]      # one entry per training day: weekday, hour and trainer
+    start_date: Day
+    session_type: Code | None = None
+    second_person_name: Name | None = None
+    second_person_email: Email | None = None
     email_client: bool = True          # ignored: the client always gets the email
-    email_extra: list[str] | None = None          # older name of extra_recipients
-    extra_recipients: list[str] | None = None     # BCC of the pack email (max 5)
+    email_extra: Recipients | None = None          # older name of extra_recipients
+    extra_recipients: Recipients | None = None     # BCC of the pack email (max 5)
     # create the sessions even when the trainer is busy (the panel asks first)
     allow_conflicts: bool = False
     # continue although the client gets two sessions at the same time as another pack (the panel warns first)
@@ -904,39 +918,43 @@ class NewPack(BaseModel):
     share_calendar: bool = True
 
 
-class PackPreview(BaseModel):
-    client_id: int | None = None
-    pack_id: int
-    sessions_per_week: int
-    schedule: list[pack_schedule.ScheduleEntry]
-    start_date: str
+class PackPreview(In):
+    client_id: Id | None = None
+    pack_id: Id
+    sessions_per_week: Annotated[int, Field(ge=1, le=7)]
+    schedule: Annotated[list[pack_schedule.ScheduleEntry], Field(max_length=7)]
+    start_date: Day
+    # the same kind of session the pack will be created with (the panel sends it with the rest of the pack)
+    session_type: Code | None = None
+    second_person_name: Name | None = None
+    second_person_email: Email | None = None
 
 
-class RejectRequest(BaseModel):
-    request_id: int
-    reason: str | None = None
+class RejectRequest(In):
+    request_id: Id
+    reason: Note | None = None
 
 
-class ArchiveRequest(BaseModel):
-    request_id: int
+class ArchiveRequest(In):
+    request_id: Id
 
 
-class TrainingVideoCreate(BaseModel):
-    title: str
+class TrainingVideoCreate(In):
+    title: Short
     description: str | None = None
-    video_source: str
-    video_url: str
+    video_source: Code
+    video_url: Url
 
 
-class TrainingVideoUpdate(BaseModel):
-    title: str
+class TrainingVideoUpdate(In):
+    title: Short
     description: str | None = None
-    video_source: str
-    video_url: str
+    video_source: Code
+    video_url: Url
 
 
-class TrainingVideoReorder(BaseModel):
-    ordered_ids: list[int]
+class TrainingVideoReorder(In):
+    ordered_ids: Ids
 
 
 @app.get("/")
@@ -2824,8 +2842,8 @@ def public_features():
 CLEAR_CALENDAR_CONFIRMATION = "CLEAR CALENDAR"
 
 
-class ClearCalendarPayload(BaseModel):
-    confirm: str = ""
+class ClearCalendarPayload(In):
+    confirm: Code = ""
 
 
 @app.delete("/admin/clear-calendar", dependencies=[Depends(require_admin)])
@@ -2909,8 +2927,8 @@ def get_landing_page_content(
         conn.close()
 
 
-class FooterContentPayload(BaseModel):
-    footer: dict[str, Any]
+class FooterContentPayload(In):
+    footer: dict[str, Any]              # limited by landing_limits.py
     previous_footer: dict[str, Any]
 
 

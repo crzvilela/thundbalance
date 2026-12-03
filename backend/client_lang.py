@@ -18,6 +18,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from database import get_connection
+from api_models import In, Code
+
 
 logger = logging.getLogger("thundbalance.lang")
 
@@ -77,8 +79,8 @@ def set_user_lang(user_id, lang):
         conn.close()
 
 
-class LanguagePayload(BaseModel):
-    lang: str
+class LanguagePayload(In):
+    lang: Code
 
 
 def register_client_lang_routes(app, require_client, own_user_id):

@@ -48,6 +48,8 @@ from availability import hhmm, slot_problem
 import slot_guard
 from database import get_connection
 from emails.dates import madrid_to_utc, now_madrid, to_madrid
+from api_models import In, Note, Code, Day, Hour, Id, Recipients
+
 
 logger = logging.getLogger("thundbalance.reschedule")
 
@@ -828,37 +830,37 @@ def _moved_context(session_id, old, note, request_id):
 
 
 # ----------------------------------------------------------------------------- HTTP
-class RequestPayload(BaseModel):
-    requested_date: str
-    requested_time: str
-    note: str | None = None
-    lang: str | None = None
-    trainer_id: int | None = None      # another trainer at the new hour (optional)
+class RequestPayload(In):
+    requested_date: Day
+    requested_time: Hour
+    note: Note | None = None
+    lang: Code | None = None
+    trainer_id: Id | None = None      # another trainer at the new hour (optional)
 
 
-class ExtraPayload(BaseModel):
+class ExtraPayload(In):
     """The extra recipients of an answer that sends an email: the client always gets it, these get it in BCC (max 5)."""
-    extra_recipients: list[str] | None = None
+    extra_recipients: Recipients | None = None
 
 
-class RejectPayload(BaseModel):
-    note: str | None = None
-    extra_recipients: list[str] | None = None
+class RejectPayload(In):
+    note: Note | None = None
+    extra_recipients: Recipients | None = None
 
 
-class CounterPayload(BaseModel):
-    date: str
-    time: str
-    note: str | None = None
+class CounterPayload(In):
+    date: Day
+    time: Hour
+    note: Note | None = None
     confirm_late: bool = False      # send it although the client will not have the full notice period to answer
-    extra_recipients: list[str] | None = None
+    extra_recipients: Recipients | None = None
 
 
-class DirectPayload(BaseModel):
-    session_date: str
-    session_time: str
-    note: str | None = None
-    extra_recipients: list[str] | None = None
+class DirectPayload(In):
+    session_date: Day
+    session_time: Hour
+    note: Note | None = None
+    extra_recipients: Recipients | None = None
 
 
 def _with_extra(values, run, request_id=None):

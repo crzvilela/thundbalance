@@ -44,20 +44,22 @@ import firebase_accounts as accounts
 from bulk_actions import BulkPayload, run_each, unknown_action
 import google_calendar
 from database import get_connection
+from api_models import In, Name
+
 
 logger = logging.getLogger("thundbalance.lifecycle")
 
 
-class ArchivePayload(BaseModel):
+class ArchivePayload(In):
     # also cancel the client's future sessions (and delete their calendar events)
     cancel_future_sessions: bool = False
     # the admin's second confirmation, after seeing how many sessions are cancelled
     confirm_cancel: bool = False
 
 
-class DeletePayload(BaseModel):
+class DeletePayload(In):
     confirm_data: bool = False
-    confirm_name: str = ""
+    confirm_name: Name = ""
 
 
 def ensure_columns():

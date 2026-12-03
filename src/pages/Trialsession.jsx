@@ -15,6 +15,7 @@ import PhoneInput from '../components/forms/PhoneInput'
 import EmailInput from '../components/forms/EmailInput'
 import { focusFirstInvalid } from '../components/forms/focusFirstInvalid'
 import { formText, serverFieldError } from '../i18n/formText'
+import { detailMessage } from '../utils/apiError'
 import { birthDateProblem, emailProblem, nameProblem, normalizeEmail, phoneProblem } from '../utils/validators'
 import { formatMoney, sessionTypeBody, trialPricePerSession } from '../utils/pricing'
 import { secondPersonProblems, usePricing } from '../utils/usePricing'
@@ -252,7 +253,8 @@ function TrialSession() {
       }
       if (response.status === 429) throw new Error('ts_e_limit')       // too many requests from this connection or with this e-mail (the same answer for both)
       if (!response.ok) {
-        throw new Error(typeof data.detail === 'string' ? data.detail : 'ts_e_send')
+        const reason = detailMessage(data.detail, language)
+        throw new Error(reason ? `msg:${reason}` : 'ts_e_send')
       }
       setDone(true)
       setForm(EMPTY)

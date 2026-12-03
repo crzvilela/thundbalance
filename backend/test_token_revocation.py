@@ -74,7 +74,7 @@ class Revocation(unittest.TestCase):
         self.outcome = firebase_accounts.TokenRevoked()
         answer = self.call("GET", "/admin/calendar-status", "admin")
         self.assertEqual(answer.status_code, 401)
-        self.assertEqual(answer.json()["detail"], "Invalid or expired login")                  # the same text as any invalid login
+        self.assertEqual(answer.json()["detail"], {"code": "unauthorized", "message": "Invalid or expired login"})                  # the same text as any invalid login
         write = self.call("POST", "/admin/clients/bulk", "admin", json={"action": "archive", "ids": [1]})
         self.assertEqual(write.status_code, 401)
 

@@ -22,15 +22,17 @@ from fastapi import HTTPException
 from pydantic import BaseModel
 
 from availability import BOOKABLE_WEEKDAYS, SESSION_HOURS, WEEKDAYS, hhmm, is_bookable_weekday, to_minutes
+from api_models import In, Code, Hour, Id
+
 
 MAX_WEEKS_WINDOW = 60
 
 
-class ScheduleEntry(BaseModel):
+class ScheduleEntry(In):
     """One training day of a pack, as the endpoints receive it."""
-    weekday: str
-    time: str
-    trainer_id: int | None = None          # open only in the client's request (the studio assigns it when approving)
+    weekday: Code
+    time: Hour
+    trainer_id: Id | None = None          # open only in the client's request (the studio assigns it when approving)
 
 
 def _bad(message, field="schedule"):

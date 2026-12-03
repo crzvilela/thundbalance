@@ -83,7 +83,11 @@ class PackFields(unittest.TestCase):
         self.assertEqual(pack["price_total"], 960)
 
     def test_the_totals_come_from_the_server_and_never_from_the_browser(self):
-        pack = self.create(total_sessions=1, price_total=1, totals=[], price_per_pack=None)
+        # totals sent by the browser are not even accepted: an unknown field is a 422 (api_models.In)
+        refused = self.http.post("/admin/pack-catalog", json={"name": NAME, "session_type": "individual", "weeks": 8,
+                                                              "sessions_per_week_options": [2], "price_per_session": 60, "total_sessions": 1, "price_total": 1})
+        self.assertEqual((refused.status_code, refused.json()["detail"]["code"]), (422, "validation_error"))
+        pack = self.create(price_per_pack=None)
         self.assertEqual((pack["total_sessions"], pack["price_total"]), (16, 960))
         many = self.create(name=NAME + " b", sessions_per_week_options=[1, 3], price_per_session=50)
         self.assertEqual([(line["per_week"], line["sessions"], line["total"]) for line in many["totals"]], [(1, 8, 400), (3, 24, 1200)])

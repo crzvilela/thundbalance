@@ -14,9 +14,6 @@ The three flows that let the client choose a trainer (trial, pack request, chang
 """
 import re
 import response_models
-import threading
-import time as _time
-from collections import defaultdict, deque
 from datetime import datetime
 
 from fastapi import HTTPException, Request
@@ -26,28 +23,17 @@ from availability import WEEKDAYS, slot_problem, within_hours
 from database import get_connection
 
 RATE_LIMIT = web_safety.env_int("AVAILABILITY_RATE_LIMIT", 60)       # requests per connection per minute
-_hits = defaultdict(deque)
-_lock = threading.Lock()
+# kept in the database (rate_limit_hits): the same count for every instance and across restarts; old rows go with the daily job
+_limit = web_safety.SharedRateLimit("availability", RATE_LIMIT, 60)
 
 
 def _too_many(ip):
-    now = _time.monotonic()
-    with _lock:
-        queue = _hits[ip]
-        while queue and now - queue[0] > 60:
-            queue.popleft()
-        if len(queue) >= RATE_LIMIT:
-            return True
-        queue.append(now)
-        if len(_hits) > 5000:           # forget connections that went quiet
-            for key in [key for key, value in _hits.items() if not value or now - value[-1] > 60]:
-                _hits.pop(key, None)
-    return False
+    _limit.limit = _limit._memory.limit = RATE_LIMIT          # the setting may change (tests)
+    return _limit.too_many(ip)
 
 
 def reset_rate_limit():
-    with _lock:
-        _hits.clear()
+    _limit.clear()
 
 
 def free_trainers(cursor, day, time, ignore_session_id=None):

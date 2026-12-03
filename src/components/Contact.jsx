@@ -9,6 +9,7 @@ import ChallengeStatus from '../challenge/ChallengeStatus'
 import { useI18n } from '../i18n/I18nContext'
 import { resolveText } from '../utils/multilingual'
 import { formText, serverFieldError } from '../i18n/formText'
+import { detailMessage } from '../utils/apiError'
 import { emailProblem, emailSuggestion, nameProblem, normalizeEmail } from '../utils/textValidators'
 import ConsentCheckbox from './ConsentCheckbox'
 import { uiText } from '../legal/legalText'
@@ -101,7 +102,7 @@ function Contact({ sectionId }) {
           setStatus('idle')
           return
         }
-        throw new Error(response.status === 422 && typeof data.detail === 'string' ? data.detail : '')
+        throw new Error(detailMessage(data.detail, language))          // the server's reason in the visitor's language, or the generic text
       }
       form.reset()
       setAccepted(false)

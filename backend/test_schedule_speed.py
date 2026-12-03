@@ -149,7 +149,7 @@ class ScheduleSpeed(unittest.TestCase):
             "privacy_consent": True, "consent_version": "test", "full_name": "Ana García", "email": f"late{DOMAIN}", "phone": "600123456", "goals": ["Lose weight"],
             "experience": "Beginner", "session_date": day.isoformat(), "session_time": "10:00", "lang": "en"})
         self.assertEqual(response.status_code, 422)
-        self.assertIn("No trainer is available", response.json()["detail"])
+        self.assertIn("No trainer is available", response.json()["detail"]["message"])
 
     # ----- failure is clear, not a hang
     def test_database_failure_gives_a_clear_503(self):
@@ -158,7 +158,7 @@ class ScheduleSpeed(unittest.TestCase):
             database._drop_idle()
             response = self.client.get(f"/schedule/{day}")
         self.assertEqual(response.status_code, 503)
-        self.assertIn("could not be loaded", response.json()["detail"])
+        self.assertIn("could not be loaded", response.json()["detail"]["message"])
         self.assertEqual(self.client.get(f"/schedule/{day}").status_code, 200, "recovers by itself")
 
     def test_a_connection_the_server_closed_is_replaced(self):

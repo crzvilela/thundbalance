@@ -32,14 +32,16 @@ from availability import hhmm, slot_problem
 import slot_guard
 from database import get_connection
 from emails.dates import now_madrid
+from api_models import In, Day, Hour, Id
+
 
 logger = logging.getLogger("thundbalance.restore")
 
 
-class RestorePayload(BaseModel):
-    date: str | None = None
-    time: str | None = None
-    trainer_id: int | None = None
+class RestorePayload(In):
+    date: Day | None = None
+    time: Hour | None = None
+    trainer_id: Id | None = None
     confirm_client_overlap: bool = False
 
 

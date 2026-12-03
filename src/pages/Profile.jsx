@@ -25,6 +25,7 @@ import PostalCodeInput from '../components/forms/PostalCodeInput'
 import TaxIdInput from '../components/forms/TaxIdInput'
 import { focusFirstInvalid } from '../components/forms/focusFirstInvalid'
 import { formText, serverFieldError } from '../i18n/formText'
+import { detailMessage } from '../utils/apiError'
 import { callingCodeOf, documentProblem, formatPhone, phoneProblem, postalCodeProblem, regionOfPhone } from '../utils/validators'
 
 // [field, label key, placeholder (key, or literal when it has no key), autocomplete]
@@ -126,7 +127,8 @@ function Profile() {
       }
       if (!response.ok || result.error) {
         // the server answers a bad document with a code the site translates
-        const code = typeof result.detail === 'string' && result.detail.startsWith('tax_id_') ? `pf_${result.detail}` : 'pf_err_save'
+        const reason = detailMessage(result.detail, language)
+        const code = reason.startsWith('tax_id_') ? `pf_${reason}` : 'pf_err_save'
         throw new Error(code)
       }
       const saved = { ...draft, tax_id: normalizeTaxId(draft.tax_id) || null, tax_id_type: normalizeTaxId(draft.tax_id) ? (draft.tax_id_type || DEFAULT_TAX_ID_TYPE) : null }
@@ -177,8 +179,8 @@ function Profile() {
     finally { setUploading(false); setPreview('') }
   }
 
-  const isAdmin = user?.email?.trim().toLowerCase() === ADMIN_EMAIL
   const { roles } = useRoles()                       // only the signed-in administrator is told where the panel is
+  const isAdmin = roles?.is_admin === true || (!!ADMIN_EMAIL && user?.email?.trim().toLowerCase() === ADMIN_EMAIL)
   const name = profile?.nome || user?.displayName || t('pf_your_profile')
   const photoSource = preview || resolveImageUrl(profile?.foto) || user?.photoURL
   const photo = photoSource && photoSource !== failedPhoto ? photoSource : ''

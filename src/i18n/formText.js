@@ -44,6 +44,9 @@ export const FORM_TEXT = {
     tax_type_label: 'Document type',
     characters: '{n}/{max}',
     server_error: 'The data could not be saved. Check the fields and try again.',
+    validation_error: 'Some data is not valid. Check the fields and try again.',
+    rate_limited: 'Too many attempts. Please wait a few minutes and try again.',
+    payload_too_large: 'What you sent is too large.',
   },
   es: {
     label_name: 'Nombre completo',
@@ -85,6 +88,9 @@ export const FORM_TEXT = {
     tax_type_label: 'Tipo de documento',
     characters: '{n}/{max}',
     server_error: 'No se pudieron guardar los datos. Revisa los campos e inténtalo de nuevo.',
+    validation_error: 'Algún dato no es válido. Revisa los campos e inténtalo de nuevo.',
+    rate_limited: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.',
+    payload_too_large: 'Lo que has enviado es demasiado grande.',
   },
   ca: {
     label_name: 'Nom complet',
@@ -126,6 +132,9 @@ export const FORM_TEXT = {
     tax_type_label: 'Tipus de document',
     characters: '{n}/{max}',
     server_error: 'No s’han pogut desar les dades. Revisa els camps i torna-ho a provar.',
+    validation_error: 'Alguna dada no és vàlida. Revisa els camps i torna-ho a provar.',
+    rate_limited: 'Massa intents. Espera uns minuts i torna-ho a provar.',
+    payload_too_large: 'El que has enviat és massa gran.',
   },
 }
 

@@ -32,38 +32,41 @@ from emails.welcome_emails import build_staff_client_created, build_welcome_emai
 import pack_schedule
 from packs import create_pack, publish_calendar
 from trial_notifications import studio_address
+from pydantic import Field
+from api_models import In, Name, Email, Short, Code, Day, Id
+from typing import Annotated
 
 logger = logging.getLogger("thundbalance.accounts")
 
 SEND_TIMEOUT = 40
 
 
-class ClientPack(BaseModel):
-    pack_id: int                       # a pack of the catalogue
-    sessions_per_week: int
-    schedule: list[pack_schedule.ScheduleEntry]      # one entry per training day: weekday, hour and trainer
-    start_date: str
+class ClientPack(In):
+    pack_id: Id                        # a pack of the catalogue
+    sessions_per_week: Annotated[int, Field(ge=1, le=7)]
+    schedule: Annotated[list[pack_schedule.ScheduleEntry], Field(max_length=7)]      # one entry per training day: weekday, hour and trainer
+    start_date: Day
     allow_conflicts: bool = False
     # individual (default) | dual; a dual pack needs the second person (the price is worked out by the server)
-    session_type: str | None = None
-    second_person_name: str | None = None
-    second_person_email: str | None = None
+    session_type: Code | None = None
+    second_person_name: Name | None = None
+    second_person_email: Email | None = None
     share_calendar: bool = True      # the client sees the events in THEIR Google Calendar (a guest of each event)
 
 
-class CreateClient(BaseModel):
-    name: str
-    email: str
-    phone: str | None = None
-    country_code: str | None = None
-    city: str | None = None
-    address: str | None = None
-    postal_code: str | None = None
+class CreateClient(In):
+    name: Name
+    email: Email
+    phone: Code | None = None
+    country_code: Code | None = None
+    city: Short | None = None
+    address: Short | None = None
+    postal_code: Code | None = None
     # invoicing (optional): document type DNI | NIE | PASSPORT | OTHER, document, country
-    tax_id_type: str | None = None
-    tax_id: str | None = None
-    country: str | None = None
-    lang: str | None = None      # language of the client (en | es | ca): their e-mails go out in it; the panel offers Spanish by default
+    tax_id_type: Code | None = None
+    tax_id: Code | None = None
+    country: Code | None = None
+    lang: Code | None = None      # language of the client (en | es | ca): their e-mails go out in it; the panel offers Spanish by default
     pack: ClientPack | None = None
 
 

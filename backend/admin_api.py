@@ -46,75 +46,77 @@ from trial_confirmation import (
     approve_trial, panel_status, remove_trial_event, resend_approval, resend_received, sync_calendar_event,
     sync_calendar_event_detailed,
 )
+from api_models import In, Name, Email, Short, Code, Day, Hour, Id, Money, Recipients
+from typing import Annotated
 
 
-class PackPayload(BaseModel):
+class PackPayload(In):
     """A pack of the catalogue (pack_catalog.py checks every value again)."""
     # every value is checked by pack_catalog.clean (one answer in the same format whatever is wrong), so the types are open
     name: str | None = Field(default=None, max_length=200)
     session_type: str | None = Field(default=None, max_length=20)
-    weeks: int | str | None = None
-    sessions_per_week_options: list[int | str] = Field(default_factory=list, max_length=20)
-    price_per_session: float | str | None = None
-    price_per_pack: float | str | None = None
+    weeks: int | Code | None = None
+    sessions_per_week_options: list[int | Code] = Field(default_factory=list, max_length=20)
+    price_per_session: float | Code | None = None
+    price_per_pack: float | Code | None = None
     # optional text about the pack (pack_catalog.clean_objective / clean_benefits check them); absent = leave as it is
     objective: str | None = Field(default=None, max_length=2000)
     benefits: list | None = Field(default=None, max_length=100)
 
 
-class TrialPricesPayload(BaseModel):
-    individual: float | str | None = None
-    dual: float | str | None = None
+class TrialPricesPayload(In):
+    individual: float | Code | None = None
+    dual: float | Code | None = None
 
 
-class HoursWindow(BaseModel):
-    start: str
-    end: str
+class HoursWindow(In):
+    start: Hour
+    end: Hour
 
 
-class TrainerHoursPayload(BaseModel):
-    hours: dict[str, HoursWindow | None]
+class TrainerHoursPayload(In):
+    hours: Annotated[dict[Code, HoursWindow | None], Field(max_length=7)]
 
 
-class NewTrainerPayload(BaseModel):
-    name: str
-    specialty: str | None = None
-    hours: dict[str, HoursWindow | None]
+class NewTrainerPayload(In):
+    name: Name
+    specialty: Short | None = None
+    hours: Annotated[dict[Code, HoursWindow | None], Field(max_length=7)]
 
 
-class BillingPayload(BaseModel):
+class BillingPayload(In):
     """Invoicing data of a client. A field that is not sent stays as it is;
     an empty text clears it. address / postal_code / city are the existing
     billing-address columns (morada, cep, cidade)."""
-    tax_id_type: str | None = None
-    tax_id: str | None = None
-    address: str | None = None
-    postal_code: str | None = None
-    city: str | None = None
-    country: str | None = None
+    tax_id_type: Code | None = None
+    tax_id: Code | None = None
+    address: Short | None = None
+    postal_code: Code | None = None
+    city: Short | None = None
+    country: Code | None = None
 
 
-class ExtraRecipients(BaseModel):
+class ExtraRecipients(In):
     """The extra recipients of an action that sends an email: the client always gets it, these get it in BCC (max 5)."""
-    extra_recipients: list[str] | None = Field(default=None, max_length=20)
+    extra_recipients: Recipients | None = None
 
 
-class TrialApprovePayload(BaseModel):
-    trainer_id: int
-    extra_recipients: list[str] | None = Field(default=None, max_length=20)
-    session_date: Optional[str] = Field(default=None, max_length=10)     # the admin may adjust the day / hour
-    session_time: Optional[str] = Field(default=None, max_length=5)
+class TrialApprovePayload(In):
+    trainer_id: Id
+    extra_recipients: Recipients | None = None
+    session_date: Optional[Day] = None     # the admin may adjust the day / hour
+    session_time: Optional[Hour] = None
     share_calendar: bool = True              # the client is a guest of the event in THEIR Google Calendar
 
 
 TEST_EMAILS_PER_HOUR = 5
 
 
-class EmailTestPayload(BaseModel):
-    to: str = Field(max_length=254)
+class EmailTestPayload(In):
+    to: Email
 
 
-class TrialRejectPayload(BaseModel):
+class TrialRejectPayload(In):
     reason: str | None = Field(default=None, max_length=300)
 
 

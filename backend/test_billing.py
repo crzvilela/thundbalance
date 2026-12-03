@@ -332,8 +332,9 @@ class Endpoints(unittest.TestCase):
         too_long = "9" * 5000                                          # makes Postgres complain only if a column has a limit
         out = io.StringIO()
         with redirect_stdout(out):
-            result = route("/profile/{user_id}", "PUT")(user_id, main.UpdateProfile(
-                telefone="600123456", codigo_pais="+34", cidade="x", morada=SECRET_STREET, cep="08001", country=too_long), claims)
+            # model_construct: the model would refuse it now (too long); the point here is what a DATABASE error lets out
+            result = route("/profile/{user_id}", "PUT")(user_id, main.UpdateProfile.model_construct(
+                telefone="600123456", codigo_pais="+34", cidade="x", morada=SECRET_STREET, cep="08001", tax_id_type=None, tax_id=None, country=too_long), claims)
         self.assertNotIn(SECRET_STREET, json.dumps(result))
         self.assertNotIn(SECRET_STREET, out.getvalue())
 

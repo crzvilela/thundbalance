@@ -174,11 +174,12 @@ class Choice(unittest.TestCase):
         return {"privacy_consent": True, "consent_version": "test", "full_name": "Trial Person", "email": f"{email}{DOMAIN}", "phone": "+34600111222", "goals": ["Lose weight"], "experience": "Beginner",
                 "session_date": str(day), "session_time": time, "lang": "es", **({"trainer_id": trainer} if trainer else {})}
 
-    def test_a_trainer_sent_with_a_trial_is_ignored_the_studio_assigns_it_when_approving(self):
+    def test_a_trainer_sent_with_a_trial_is_refused_the_studio_assigns_it_when_approving(self):
         main._trial_hits.clear()
         answer = self.client.post("/trial-sessions", json=self.trial_body(self.monday, "10:00", self.trainers["TEST Choice B"]))
-        self.assertEqual(answer.status_code, 200, answer.text)
-        self.assertEqual(self.sql("SELECT trainer_id, status FROM trial_sessions WHERE email LIKE %s", (f"%{DOMAIN}",)), [(None, "Pending")])
+        self.assertEqual(answer.status_code, 422, answer.text)                                  # an unknown field is refused, never stored
+        self.assertEqual(answer.json()["detail"]["fields"][0]["loc"], ["body", "trainer_id"])
+        self.assertEqual(self.sql("SELECT trainer_id, status FROM trial_sessions WHERE email LIKE %s", (f"%{DOMAIN}",)), [])
 
     def test_a_trial_without_a_trainer_works_as_before(self):
         main._trial_hits.clear()

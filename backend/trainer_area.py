@@ -40,6 +40,8 @@ from admin_calendar import next_free_color
 from database import get_connection
 from emails.dates import now_madrid
 from event_format import display_name
+from api_models import In, Email, Id
+
 
 logger = logging.getLogger("thundbalance.trainer_area")
 
@@ -400,9 +402,9 @@ def get_trainer_insights(cursor, trainer_id, first, last, now=None):
 # Access management (admin)
 # --------------------------------------------------------------------------
 
-class CheckPayload(BaseModel):
-    trainer_id: int
-    email: str
+class CheckPayload(In):
+    trainer_id: Id
+    email: Email
 
 
 class GrantPayload(CheckPayload):
@@ -528,7 +530,7 @@ def register_trainer_area_routes(app, require_admin, verify_token, admin_email):
     def _trusted_email(claims):
         """The e-mail of the token counts when it is verified, or when it is the administrator's (who may also
         be a trainer: the admin account is trusted by its e-mail everywhere else too)."""
-        return claims.get("email_verified") is True or _email(claims.get("email")) == _email(admin_email)
+        return claims.get("email_verified") is True or (bool(_email(admin_email)) and _email(claims.get("email")) == _email(admin_email))
 
     def with_cursor(work):
         conn = get_connection()
@@ -564,7 +566,10 @@ def register_trainer_area_routes(app, require_admin, verify_token, admin_email):
     def my_roles(authorization: str | None = Header(default=None)):
         claims = claims_of(authorization)
         email = _email(claims.get("email"))
-        is_admin = bool(email) and email == _email(admin_email)
+        # the administrator: the configured address (none = nobody) AND a verified e-mail, as require_admin asks
+        provider = (claims.get("firebase") or {}).get("sign_in_provider") if isinstance(claims.get("firebase"), dict) else None
+        verified = claims.get("email_verified") is True or provider == "google.com"
+        is_admin = bool(email) and bool(_email(admin_email)) and email == _email(admin_email) and verified
         trainer = None
         if _trusted_email(claims):
             trainer = with_cursor(lambda cursor: find_active_access(cursor, email, claims.get("sub") or claims.get("user_id")))

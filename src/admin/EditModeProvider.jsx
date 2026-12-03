@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { auth } from '../firebase/auth'
 import { ADMIN_EMAIL } from '../config'
+import { useRoles } from '../roles/rolesContext'
 import { EditModeContext } from './editModeContext'
 import { PROTECTED_OVERVIEW_KEYS } from './uiRegistry'
 import { useUiSettings } from './uiSettingsContext'
@@ -14,7 +15,8 @@ import {
 // functions of uiSettings.js. Nothing is saved until save(); the draft lives only in memory.
 export default function EditModeProvider({ children, canEdit: allowed }) {
   const ui = useUiSettings()
-  const canEdit = !!ui && (allowed ?? canEditPanel(auth.currentUser?.email, ADMIN_EMAIL))
+  const { roles } = useRoles()                      // the server says who the administrator is (GET /me/roles)
+  const canEdit = !!ui && (allowed ?? (roles?.is_admin === true || canEditPanel(auth.currentUser?.email, ADMIN_EMAIL)))
   const [warning, setWarning] = useState('')                 // a text key (ui_warn_*) shown in the bar: a protected item, fewer than 3 areas
   const [advancedOpen, setAdvancedOpen] = useState(false)    // the editor with tabs (CustomizePanel) over the same draft
   const draft = canEdit ? ui?.draft || null : null

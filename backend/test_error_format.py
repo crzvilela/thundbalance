@@ -33,10 +33,10 @@ class ErrorShape(unittest.TestCase):
         self.assertIn(" / ", response.json()["detail"]["message"])
         self.assertIn("GET", response.headers.get("allow", ""))
 
-    def test_the_errors_of_a_route_keep_their_own_shape(self):
+    def test_the_errors_of_a_route_come_in_the_common_shape_with_their_own_status(self):
         response = self.http.get("/client/workflow")                                       # no token (the admin routes answer "not found" instead: admin_access.py)
         self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.json(), {"detail": "Authentication required"})
+        self.assertEqual(response.json(), {"detail": {"code": "unauthorized", "message": "Authentication required"}})
         self.assertEqual(self.http.get("/schedule/not-a-date").status_code, 422)
 
     def test_the_public_content_still_answers(self):

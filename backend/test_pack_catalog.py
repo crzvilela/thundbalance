@@ -157,6 +157,13 @@ class Catalog(unittest.TestCase):
             "schedule": [{"weekday": "Monday", "time": "09:00", "trainer_id": self.trainer_id}], "start_date": weekday_after(10).isoformat(), "email_extra": [], "email_client": False,
             "allow_conflicts": True, "allow_overlaps": True, "price_per_session": 1, "total_price": 1, "price": 1,
         })
+        self.assertEqual(response.status_code, 422, response.text)                       # a price sent by the browser is not even accepted
+        self.assertEqual({item["loc"][-1] for item in response.json()["detail"]["fields"]}, {"price_per_session", "total_price", "price"})
+        response = self.http.post(f"/admin/clients/{self.user_id}/renew-pack", json={
+            "pack_id": pack["id"], "sessions_per_week": 1,
+            "schedule": [{"weekday": "Monday", "time": "09:00", "trainer_id": self.trainer_id}], "start_date": weekday_after(10).isoformat(), "email_extra": [], "email_client": False,
+            "allow_conflicts": True, "allow_overlaps": True,
+        })
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["price_per_session"], 62.5)
         self.assertEqual(self.sold_row()[1:3], (62.5, 500))

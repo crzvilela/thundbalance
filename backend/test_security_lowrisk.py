@@ -132,7 +132,7 @@ class Limits(unittest.TestCase):
                 mock.patch.object(main._trial_hits, "limit", 100):                            # only the e-mail limit is under test
             answers = [self.trial(f"ana{DOMAIN}") for _ in range(5)]
             self.assertEqual([answer.status_code for answer in answers], [200, 409, 409, 429, 429])        # created, then "you already have one", then limited
-            self.assertEqual(answers[3].json()["detail"], "Too many requests from this connection. Please try again later.")      # generic
+            self.assertEqual(answers[3].json()["detail"]["message"], "Too many requests from this connection. Please try again later.")      # generic
             # the same address written another way counts as the same one
             self.assertEqual(self.trial(f"  ANA{DOMAIN} ".strip()).status_code, 429)
             # another e-mail from the same connection is not blocked by it
@@ -266,7 +266,7 @@ class Videos(unittest.TestCase):
         with mock.patch.object(main, "MAX_VIDEO_SIZE_BYTES", 100):
             too_big = self.upload("big.mp4", MP4 + b"0" * 200, "video/mp4")
             self.assertEqual(too_big.status_code, 413)                                         # over the limit: 413 (it used to be 400)
-            self.assertIn("too large", too_big.json()["detail"])
+            self.assertIn("too large", too_big.json()["detail"]["message"])
             self.assertEqual(len(os.listdir(self.folder)), 1)                                  # the half-written file was removed
 
     def test_the_signature_check_by_itself(self):

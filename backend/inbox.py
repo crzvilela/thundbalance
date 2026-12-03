@@ -55,6 +55,9 @@ from database import get_connection
 from emails.dates import format_date_bilingual, now_madrid, parse_madrid
 from emails.texts import normalize_language
 from inbox_texts import ACTION_LABELS, DEADLINE_INTRO, NOTE_INTRO, TITLES_BODIES
+from pydantic import Field
+from api_models import In, Email, Short, Url, Token, Code, Moment
+from typing import Annotated
 
 logger = logging.getLogger("thundbalance.inbox")
 
@@ -1039,25 +1042,25 @@ def restore_admin(message_id, admin=""):
 
 
 # ----------------------------------------------------------------------------- HTTP
-class PreviewPayload(BaseModel):
-    audience: str | None = None            # the old single audience
-    audiences: list[str] | None = None
-    email: str | None = None
+class PreviewPayload(In):
+    audience: Code | None = None            # the old single audience
+    audiences: Annotated[list[Code], Field(max_length=10)] | None = None
+    email: Email | None = None
 
 
-class MessagePayload(BaseModel):
-    audience: str | None = None            # the old single audience
-    audiences: list[str] | None = None     # one or several: all | active_pack | trainers | user
-    email: str | None = None
-    main_lang: str | None = None
-    title: str
+class MessagePayload(In):
+    audience: Code | None = None            # the old single audience
+    audiences: Annotated[list[Code], Field(max_length=10)] | None = None     # one or several: all | active_pack | trainers | user
+    email: Email | None = None
+    main_lang: Code | None = None
+    title: Short
     body: str
-    translations: dict[str, dict[str, str | None]] | None = None
-    action_label: str | None = None
-    action_target: str | None = None
-    visible_from: str | None = None
-    expires_at: str | None = None
-    idempotency_key: str | None = None
+    translations: Annotated[dict[Code, Annotated[dict[Code, str | None], Field(max_length=5)]], Field(max_length=5)] | None = None
+    action_label: Short | None = None
+    action_target: Url | None = None
+    visible_from: Moment | None = None
+    expires_at: Moment | None = None
+    idempotency_key: Token | None = None
 
 
 def register_inbox_routes(app, require_admin, require_client, own_user_id, admin_email=""):

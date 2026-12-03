@@ -95,7 +95,8 @@ class Contact(unittest.TestCase):
         self.assertEqual(self.mine(), [])
         self.assertEqual(self.client.post("/contact-messages", json={"name": "Ana", "email": "bad", "message": "hola hola"}).status_code, 422)
         self.assertEqual(self.post("short", "hi").status_code, 422)
-        long_one = self.add("long", "x" * 5000)
+        self.assertEqual(self.post("long", "x" * 3001).status_code, 422)                    # over the limit of the form: refused
+        long_one = self.add("long", "x" * 3000)
         self.assertEqual(len(cm.get_message(long_one)["message"]), 3000)
         for _ in range(cm.PER_EMAIL_LIMIT - 1):
             self.add("loop")

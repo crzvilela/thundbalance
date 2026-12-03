@@ -78,7 +78,7 @@ function NavbarInner() {
   // where the panel lives is known only to the signed-in administrator (GET /me/roles): nobody else gets a link, not even a hidden one
   // The "Admin" button is always there for the administrator's account. Where the panel lives is known once /me/roles has answered; until then (or if that
   // request failed) the button goes to the old address, which takes the signed-in administrator to the panel as soon as the server confirms it (routes/UnknownOrAdmin.jsx).
-  const isAdminAccount = Boolean(user && user.email?.trim().toLowerCase() === ADMIN_EMAIL)
+  const isAdminAccount = roles?.is_admin === true || Boolean(ADMIN_EMAIL && user && user.email?.trim().toLowerCase() === ADMIN_EMAIL)
   const adminHref = roles?.is_admin && roles?.admin_path ? `/${roles.admin_path}` : (isAdminAccount ? '/admin' : '')
 
   const [openMenu, setOpenMenu] = useState(false)

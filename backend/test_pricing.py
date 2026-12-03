@@ -242,6 +242,10 @@ class Pricing(unittest.TestCase):
             "allow_conflicts": True, "allow_overlaps": True,
             "price_per_session": 1, "total_price": 1, "price": 1, "preco": 1,
         }
+        refused = TestClient(main.app).post(f"/admin/clients/{self.user_id}/renew-pack", json=body)
+        self.assertEqual(refused.status_code, 422, refused.text)                         # a price sent by the browser is not even accepted
+        for key in ("price_per_session", "total_price", "price", "preco"):
+            body.pop(key)
         response = TestClient(main.app).post(f"/admin/clients/{self.user_id}/renew-pack", json=body)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["price_per_session"], 60)

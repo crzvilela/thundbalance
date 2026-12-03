@@ -14,6 +14,7 @@ import SessionTypeSection, { PriceSummary } from '../components/forms/SessionTyp
 import { formatMoney, packQuote, packsOfType, sessionTypeBody } from '../utils/pricing'
 import { secondPersonProblems, usePricing } from '../utils/usePricing'
 import { formText } from '../i18n/formText'
+import { detailMessage } from '../utils/apiError'
 import ConsentCheckbox from '../components/ConsentCheckbox'
 import { uiText } from '../legal/legalText'
 import { useLegalVersion } from '../legal/useLegalVersion'
@@ -107,7 +108,8 @@ function TrainingRequest() {
           setKindErrors({ [field === 'second_person_name' ? 'name' : 'email']: String(body.detail.message || '') })
           return
         }
-        setProblem(typeof body.detail === 'string' ? `msg:${body.detail}` : 'tr_err_send')
+        const reason = detailMessage(body.detail, language)
+        setProblem(reason ? `msg:${reason}` : 'tr_err_send')
 
         return
 

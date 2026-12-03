@@ -31,6 +31,8 @@ from emails import send_email_async
 from emails.contact_emails import staff_contact_message
 from trial_notifications import studio_address
 import validators
+from api_models import Challenge, In, Name, Email, Short, Message, Token, Code, Ids
+
 
 PER_IP_LIMIT = web_safety.env_int("CONTACT_IP_LIMIT", 5)            # messages per hour from one IP address
 PER_EMAIL_LIMIT = web_safety.env_int("CONTACT_EMAIL_LIMIT", 3)      # messages per hour with the same sender e-mail
@@ -43,23 +45,23 @@ logger = logging.getLogger("thundbalance.contact")
 _limit = web_safety.SharedRateLimit("contact", PER_IP_LIMIT, WINDOW_SECONDS)       # kept in the database
 
 
-class ContactCreate(BaseModel):
-    challenge: str | None = None   # solved anti-robot challenge (challenge.py)
-    name: str
-    email: str
-    message: str
-    website: str | None = None   # honeypot: must stay empty
-    language: str | None = None
-    phone: str | None = None     # optional
-    subject: str | None = None   # optional
+class ContactCreate(In):
+    challenge: Challenge | None = None   # solved anti-robot challenge (challenge.py)
+    name: Name
+    email: Email
+    message: Message
+    website: Short | None = None   # honeypot: must stay empty
+    language: Code | None = None
+    phone: Code | None = None     # optional
+    subject: Short | None = None   # optional
     # the box "I have read and accept the Privacy policy" and the version of the text that was shown
     privacy_consent: StrictBool | None = None
-    consent_version: str | None = None
+    consent_version: Code | None = None
 
 
-class BulkPayload(BaseModel):
-    action: str
-    ids: list[int]
+class BulkPayload(In):
+    action: Code
+    ids: Ids
 
 
 def _allow_ip(ip):
