@@ -69,7 +69,10 @@ class TrainerAreaTest(unittest.TestCase):
         pack = cur.fetchone()[0]
 
         today = date.today()
-        cls.past, cls.future = today - timedelta(days=5), today + timedelta(days=3)
+        cls.future = today + timedelta(days=3)
+        while cls.future.weekday() > 4:                  # sessions are never on Saturday or Sunday: a weekday, whatever day the suite runs
+            cls.future += timedelta(days=1)
+        cls.past = today - timedelta(days=5)
         cls.session_ids = {}
 
         def session(key, user_id, trainer_id, day, hour, status="Booked", number="1/3", rescheduled=False):

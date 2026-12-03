@@ -12,6 +12,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 import admin_overview as overview
+import legal
 import main
 from database import get_connection
 
@@ -24,6 +25,7 @@ class Today(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(main.app)
+        legal.ensure_schema()                         # the legal status is one of the parts of the page (on a brand new database too)
         cls.cleanup()
 
     def setUp(self):
@@ -177,8 +179,9 @@ class Today(unittest.TestCase):
             body = self.get()
         self.assertIsNone(body["new_errors"])
         self.assertIsNotNone(body["pending_requests"])
-        self.assertIn("RuntimeError", logged.output[0])
-        self.assertNotIn("Ana", logged.output[0])                                              # only the name of the part and the kind of error
+        failed = [line for line in logged.output if "RuntimeError" in line]
+        self.assertEqual(len(failed), 1, logged.output)
+        self.assertTrue(all("Ana" not in line for line in logged.output))                                              # only the name of the part and the kind of error
 
     # ----- the cache
     def test_the_answer_is_cached_for_a_few_seconds(self):

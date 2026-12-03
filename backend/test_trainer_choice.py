@@ -232,7 +232,8 @@ class Choice(unittest.TestCase):
         self.assertIn(b, alternatives)
         self.assertNotIn(self.trainers["TEST Choice A"], alternatives)
         created = rr.create_request(self.user_id, session, str(target), "11:00", trainer_id=b)
-        self.assertEqual(created["request"]["requested_trainer_id"], b)
+        # the trainer asked for is kept with the request (the client's answer does not carry it since the response models)
+        self.assertEqual(self.sql("SELECT requested_trainer_id FROM reschedule_requests WHERE id = %s", (created["request"]["id"],))[0][0], b)
         approved = rr.approve(created["request"]["id"], "admin@test")
         self.assertFalse(approved["repeated"])
         row = self.sql("SELECT session_date, session_time, trainer_id FROM sessions WHERE id = %s", (session,))[0]
@@ -242,7 +243,7 @@ class Choice(unittest.TestCase):
         session = self.make_session()
         target = self.monday + timedelta(days=2)
         created = rr.create_request(self.user_id, session, str(target), "13:00")
-        self.assertIsNone(created["request"]["requested_trainer_id"])
+        self.assertIsNone(self.sql("SELECT requested_trainer_id FROM reschedule_requests WHERE id = %s", (created["request"]["id"],))[0][0])
         rr.approve(created["request"]["id"], "admin@test")
         self.assertEqual(self.sql("SELECT trainer_id FROM sessions WHERE id = %s", (session,))[0][0], self.trainers["TEST Choice A"])
 
