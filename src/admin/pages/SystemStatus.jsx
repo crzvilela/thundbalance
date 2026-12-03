@@ -5,6 +5,7 @@ import { useAdminResource } from '../useAdminResource'
 import { useToast } from '../toastContext'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui'
 import AccessPath from '../AccessPath'
+import DoubleBookings from '../DoubleBookings'
 import { Link } from 'react-router-dom'
 import { adminUrl } from '../adminUrl'
 import { formatBytes } from '../../utils/prepareImageCore'
@@ -36,6 +37,8 @@ export default function SystemStatus() {
     <div className="admin-fade">
       <PageHeader pageKey="system" title={t('sys_title')} subtitle={t('sys_sub')}
         actions={<Button variant="secondary" onClick={resource.reload}>{t('sys_refresh')}</Button>} />
+
+      <DoubleBookings />
 
       {storage.data && (
         <p role={storage.data.warning ? 'alert' : 'status'} className={`mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-2.5 text-sm ${storage.data.warning ? 'border-amber-400/30 bg-amber-400/10 text-amber-100' : 'border-white/10 text-gray-300'}`}>

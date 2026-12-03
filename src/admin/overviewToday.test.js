@@ -83,3 +83,12 @@ test('every text of the Hoy blocks exists in Spanish and English, and the keys t
   assert.equal(adminText.en.ov_page_title, 'Today')
   assert.match(adminText.es.ov_a_errors, /\{n\}/)
 })
+
+test('trainer hours booked twice are a warning that links to the list (and nothing when the count is unknown or zero)', () => {
+  const alert = alertsOf({ double_bookings: 2 }).find(item => item.key === 'double')
+  assert.equal(alert.count, 2)
+  assert.match(alert.to, /\/system#double-bookings$/)
+  assert.equal(alertsOf({ double_bookings: 0 }).some(item => item.key === 'double'), false)
+  assert.equal(alertsOf({ double_bookings: null }).some(item => item.key === 'double'), false)
+  for (const lang of ['es', 'en']) for (const key of ['ov_a_double', 'ov_a_double_open', 'db_title', 'db_hint', 'db_session', 'db_trial', 'db_chosen']) assert.ok(adminText[lang][key], `${lang} ${key}`)
+})

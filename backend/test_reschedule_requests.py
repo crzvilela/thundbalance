@@ -120,8 +120,11 @@ class Requests(unittest.TestCase):
     def new_session(self, user_id, day, time, number="1/8", synced=True):
         conn = get_connection()
         cur = conn.cursor()
-        cur.execute("INSERT INTO sessions (user_id, trainer_id, session_date, session_time, status, session_number) "
-                    "VALUES (%s, %s, %s, %s, 'Booked', %s) RETURNING id", (user_id, self.trainer_id, day, time, number))
+        # a second session of the trainer at an hour already booked is a double booking the fixture makes on purpose: marked, like "Crear igualmente"
+        cur.execute("INSERT INTO sessions (user_id, trainer_id, session_date, session_time, status, session_number, double_booked) "
+                    "VALUES (%s, %s, %s, %s, 'Booked', %s, EXISTS (SELECT 1 FROM sessions WHERE trainer_id = %s AND session_date = %s "
+                    "AND session_time = %s AND status = 'Booked' AND NOT double_booked)) RETURNING id",
+                    (user_id, self.trainer_id, day, time, number, self.trainer_id, day, time))
         session_id = cur.fetchone()[0]
         conn.commit()
         conn.close()

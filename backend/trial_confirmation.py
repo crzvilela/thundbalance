@@ -32,6 +32,7 @@ from datetime import date, datetime
 from fastapi import HTTPException
 
 from availability import slot_problem
+import slot_guard
 from database import get_connection
 from emails import log as email_log
 from emails.dates import now_madrid, parse_madrid
@@ -396,6 +397,7 @@ def approve_trial(trial_id, trainer_id, session_date=None, session_time=None, ex
                 raise HTTPException(status_code=422, detail="Invalid date or time") from error
             if now_madrid() >= parse_madrid(day, time):
                 raise HTTPException(status_code=422, detail="The session time has already passed")
+        slot_guard.lock(cursor, [(trainer_id, day)])
         problem = slot_problem(cursor, trainer_id, day, time, ignore_trial_id=trial_id)
         if problem:
             raise HTTPException(status_code=409, detail=problem)

@@ -185,8 +185,8 @@ class Erasure(unittest.TestCase):
             for index in range(2):
                 cur.execute(
                     "INSERT INTO sessions (user_id, trainer_id, session_date, session_time, status, session_number, google_event_id, user_plan_id) "
-                    "VALUES (%s, %s, %s, '10:00', 'Booked', %s, %s, %s) RETURNING id",
-                    (uid, self.trainer_id, future + timedelta(days=index), f"{index + 1}/2", f"evt-{key}-{index}", pack))
+                    "VALUES (%s, %s, %s, %s, 'Booked', %s, %s, %s) RETURNING id",                      # one client per hour: one booking per trainer slot
+                    (uid, self.trainer_id, future + timedelta(days=index), "10:00" if key == "ana" else "12:00", f"{index + 1}/2", f"evt-{key}-{index}", pack))
                 session = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO reschedule_requests (session_id, user_id, original_date, original_time, requested_date, requested_time, client_note, token) "

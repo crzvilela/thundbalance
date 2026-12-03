@@ -45,6 +45,7 @@ import inbox
 import reschedule_notifications as notify
 import trainer_choice
 from availability import hhmm, slot_problem
+import slot_guard
 from database import get_connection
 from emails.dates import madrid_to_utc, now_madrid, to_madrid
 
@@ -299,13 +300,17 @@ def _move_session(cursor, req, day, time, mark_rescheduled=True, trainer_id=None
     if _start(req["session_date"], req["session_time"]) <= _now():
         raise fail(409, "expired", "The session has already started.")
     trainer_id = trainer_id or req["trainer_id"]            # the trainer at the new hour: the one asked for, else the session's
+    slot_guard.lock(cursor, [(trainer_id, day)])            # nobody else books this trainer that day until the commit
     problem = _slot_error(cursor, req["user_id"], trainer_id, req["session_id"], day, time)
     if problem:
         raise fail(409, "slot_unavailable", problem)
-    cursor.execute(
+    # a moved session is an ordinary booking again: the one-per-slot rule applies to it (double_booked only by "Crear igualmente")
+    slot_guard.execute(
+        cursor,
         "UPDATE sessions SET session_date = %s, session_time = %s, trainer_id = %s, rescheduled = rescheduled OR %s, "
-        "feed_sequence = feed_sequence + 1 WHERE id = %s",
+        "feed_sequence = feed_sequence + 1, double_booked = FALSE WHERE id = %s",
         (str(day)[:10], hhmm(time), trainer_id, bool(mark_rescheduled), req["session_id"]),
+        lang=req.get("lang"),
     )
     calendar_sync.sync_session_to_google(req["session_id"], cursor=cursor)
 

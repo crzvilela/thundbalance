@@ -41,6 +41,7 @@ import landing_pricing
 import images
 import landing_images
 import legal
+import slot_guard
 import monitoring
 import monitoring_routes
 import privacy
@@ -433,6 +434,7 @@ register_client_account_routes(app, require_admin, require_client)
 landing_images.register_image_routes(app, require_admin)          # /admin/images: heavy images, optimise / undo, space used
 legal.register_legal_routes(app, require_admin)                     # /legal (public), /admin/legal/* (company data and legal texts)
 monitoring_routes.register_monitoring_routes(app, require_admin)      # /client-errors/report, /health/ready, /admin/system-errors
+admin_overview.register_double_booking_routes(app, require_admin)       # /admin/double-bookings (slot_guard.py)
 admin_overview.register_overview_routes(app, require_admin)                 # /admin/overview/today (the "Hoy" screen in one request)
 
 # defined further down: looked up when a request arrives
@@ -760,6 +762,23 @@ def migrate_landing_pricing():
             conn.close()
     except Exception as error:  # noqa: BLE001
         print(f"landing pricing list could not be migrated: {type(error).__name__}")
+
+
+@app.on_event("startup")
+def ensure_one_booking_per_slot():
+    # sessions.double_booked and the unique rule "one booking per trainer, day and hour" (slot_guard.py). Idempotent; existing double
+    # bookings are marked, never deleted.
+    try:
+        conn = get_connection()
+        cursor = conn.cursor()
+        try:
+            slot_guard.ensure_schema(cursor)
+            conn.commit()
+        finally:
+            cursor.close()
+            conn.close()
+    except Exception as error:  # noqa: BLE001
+        print(f"the one-booking-per-slot rule could not be created: {type(error).__name__}")
 
 
 @app.on_event("startup")

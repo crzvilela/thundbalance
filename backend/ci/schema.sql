@@ -1718,6 +1718,8 @@ ALTER TABLE public.trial_sessions ADD COLUMN IF NOT EXISTS consent_at timestamp 
 ALTER TABLE public.trial_sessions ADD COLUMN IF NOT EXISTS health_consent_at timestamp without time zone;
 ALTER TABLE public.contact_messages ADD COLUMN IF NOT EXISTS consent_version text;
 ALTER TABLE public.contact_messages ADD COLUMN IF NOT EXISTS consent_at timestamp without time zone;
+ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS double_booked boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS sessions_one_per_trainer_slot ON public.sessions (trainer_id, session_date, session_time) WHERE status = 'Booked' AND NOT double_booked AND trainer_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS public.consents (
     id SERIAL PRIMARY KEY,
     user_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,

@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 import contact_messages
 import legal
+import slot_guard
 import monitoring
 import pack_view
 from database import get_connection
@@ -178,7 +179,31 @@ def build_today():
         "email": _safe("email", _email_status),
         "new_errors": _safe("errors", _new_errors),
         "legal_needs_attention": None if legal_view is None else bool(legal_view.get("needs_attention")),
+        "double_bookings": _safe("double_bookings", _double_bookings),
     }
+
+
+def _double_bookings():
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        return len(slot_guard.duplicates(cursor))
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def register_double_booking_routes(app, require_admin):
+    @app.get("/admin/double-bookings", dependencies=[Depends(require_admin)])
+    def admin_double_bookings():
+        """The trainer slots from today on with more than one booking: for the admin to decide (nothing is deleted)."""
+        conn = get_connection()
+        cursor = conn.cursor()
+        try:
+            return {"items": slot_guard.duplicates(cursor)}
+        finally:
+            cursor.close()
+            conn.close()
 
 
 def today_overview():

@@ -28,6 +28,7 @@ from fastapi import HTTPException
 
 from availability import has_conflict, slot_problem, weekday_name, within_hours
 import pack_schedule
+import slot_guard
 import pack_catalog
 import pricing
 from database import get_connection
@@ -200,6 +201,8 @@ def create_pack(
     session_dates = [day for day, _, _ in planned]
     trainer_name = trainers_label(names[entry["trainer_id"]] for entry in entries)
 
+    # the trainers' days are locked until the commit: two packs (or a pack and a trial) can not both see an hour free and both take it
+    slot_guard.lock(cursor, [(trainer, day) for day, _, trainer in planned])
     conflicts = find_conflicts(cursor, slots=planned)
     if conflicts and not allow_conflicts:
         raise conflict_error(conflicts, trainer_name)
@@ -231,17 +234,22 @@ def create_pack(
     )
     pack_id = cursor.fetchone()[0]
 
+    # the ONLY double bookings ever allowed: the ones the admin chose with "Crear igualmente" on a busy trainer (slot_guard.py)
+    chosen = {(item["date"], item["time"], item["trainer_id"]) for item in conflicts if item["kind"] == "trainer_busy"} if allow_conflicts else set()
     pending = []
     for index, (session_date, session_time, session_trainer) in enumerate(planned, start=1):
         session_number = f"{index}/{total_sessions}"
-        cursor.execute(
+        double = (str(session_date), str(session_time)[:5], session_trainer) in chosen
+        slot_guard.execute(
+            cursor,
             """
             INSERT INTO sessions
-            (user_id, trainer_id, session_date, session_time, request_id, session_number, status, user_plan_id, calendar_sync_status)
-            VALUES (%s, %s, %s, %s, %s, %s, 'Booked', %s, %s)
+            (user_id, trainer_id, session_date, session_time, request_id, session_number, status, user_plan_id, calendar_sync_status,
+             double_booked)
+            VALUES (%s, %s, %s, %s, %s, %s, 'Booked', %s, %s, %s)
             RETURNING id
             """,
-            (user_id, session_trainer, session_date, session_time, request_id, session_number, pack_id, calendar_sync.PENDING)
+            (user_id, session_trainer, session_date, session_time, request_id, session_number, pack_id, calendar_sync.PENDING, double)
         )
         pending.append((cursor.fetchone()[0], session_date, session_time, session_trainer, session_number))
 

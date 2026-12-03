@@ -43,12 +43,14 @@ export function stripCards(data) {
 export const allClear = (cards) => cards.length > 0 && cards.every(card => card.count === 0)
 
 // The warnings, the most serious first: { key, tone, count?, textKey, linkKey, to, reason? }. Only what is really wrong is listed (an unknown part is not a warning).
-// Order: email (clients are not being written to) > deletion requests (the studio owes an answer) > new errors > legal texts > packs about to end.
+// Order: email (clients are not being written to) > deletion requests (the studio owes an answer) > double bookings > new errors > legal texts > packs
+// about to end.
 export function alertsOf(data) {
   if (!data) return []
   const list = []
   if (data.email && data.email.ready === false) list.push({ key: 'email', tone: 'red', textKey: 'ov_a_email', linkKey: 'ov_a_email_open', to: adminUrl('/trials'), reason: data.email.reason || '' })
   if (known(data.pending_deletions) && data.pending_deletions > 0) list.push({ key: 'deletions', tone: 'amber', count: data.pending_deletions, textKey: 'ov_a_deletions', linkKey: 'ov_a_deletions_open', to: adminUrl('#deletion-requests') })
+  if (known(data.double_bookings) && data.double_bookings > 0) list.push({ key: 'double', tone: 'amber', count: data.double_bookings, textKey: 'ov_a_double', linkKey: 'ov_a_double_open', to: adminUrl('/system#double-bookings') })
   if (known(data.new_errors) && data.new_errors > 0) list.push({ key: 'errors', tone: 'amber', count: data.new_errors, textKey: 'ov_a_errors', linkKey: 'ov_a_errors_open', to: adminUrl('/system') })
   if (data.legal_needs_attention === true) list.push({ key: 'legal', tone: 'sky', textKey: 'ov_a_legal', linkKey: 'ov_a_legal_open', to: adminUrl('/legal') })
   if (known(data.expiring_packs) && data.expiring_packs > 0) list.push({ key: 'packs', tone: 'sky', count: data.expiring_packs, textKey: 'ov_a_packs', linkKey: 'ov_a_packs_open', to: adminUrl('/clients') })

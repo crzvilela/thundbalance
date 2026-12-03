@@ -76,7 +76,7 @@ class Today(unittest.TestCase):
     def test_the_answer_has_every_part_and_no_secrets(self):
         body = self.get()
         self.assertEqual(set(body), {"date", "sessions_today", "pending_requests", "pending_trials", "unread_messages", "pending_deletions",
-                                     "expiring_packs", "email", "new_errors", "legal_needs_attention"})
+                                     "expiring_packs", "email", "new_errors", "legal_needs_attention", "double_bookings"})
         self.assertEqual(body["email"], {"ready": True, "reason": ""})
         self.assertNotIn("quota", body["email"])
         self.assertEqual(body["date"], overview.madrid_today().isoformat())

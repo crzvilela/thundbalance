@@ -163,7 +163,8 @@ class Privacy(unittest.TestCase):
                         "VALUES (%s, %s, TRUE, 'dual', %s, %s, 130, 65, %s) RETURNING id", (user_id, self.plan_id, f"Second-{key.upper()}", f"second-{key}{DOMAIN}", self.trainer_id))
             pack = cur.fetchone()[0]
             cur.execute("INSERT INTO sessions (user_id, trainer_id, session_date, session_time, status, session_number, google_event_id, user_plan_id, cancelled_by) "
-                        "VALUES (%s, %s, %s, '10:00', 'Booked', '1/1', %s, %s, %s) RETURNING id", (user_id, self.trainer_id, future, f"evt-{key}", pack, f"canceller-{key}"))
+                        "VALUES (%s, %s, %s, %s, 'Booked', '1/1', %s, %s, %s) RETURNING id",               # one client per hour: one booking per trainer slot
+                        (user_id, self.trainer_id, future, "10:00" if key == "a" else "12:00", f"evt-{key}", pack, f"canceller-{key}"))
             session = cur.fetchone()[0]
             cur.execute("INSERT INTO reschedule_requests (session_id, user_id, original_date, original_time, requested_date, requested_time, client_note, token, decided_by, admin_note) "
                         "VALUES (%s, %s, %s, '10:00', %s, '11:00', %s, %s, %s, %s)", (session, user_id, future, future + timedelta(days=1), f"NOTE-{key.upper()}", f"RESCHEDTOKEN-{key.upper()}", f"decider-{key}", f"ADMINNOTE-{key.upper()}"))

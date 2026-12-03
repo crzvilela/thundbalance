@@ -29,6 +29,7 @@ import calendar_sync
 import inbox
 import trainer_choice
 from availability import hhmm, slot_problem
+import slot_guard
 from database import get_connection
 from emails.dates import now_madrid
 
@@ -80,6 +81,7 @@ def restore_session(session_id, admin="", date=None, time=None, trainer_id=None,
         if start <= now_madrid().replace(tzinfo=None):
             raise _fail(409, "past", "That day and hour are already in the past. Choose another date and time.")
 
+        slot_guard.lock(cursor, [(trainer, day)])
         problem = slot_problem(cursor, trainer, day, moment, ignore_session_id=session_id)
         if problem:
             raise _fail(409, "trainer_unavailable", problem,
@@ -93,9 +95,10 @@ def restore_session(session_id, admin="", date=None, time=None, trainer_id=None,
             raise _fail(409, "client_busy", "The client already has another session at that day and hour.")
 
         moved = (day, moment, trainer) != (str(old_day)[:10], hhmm(old_time), old_trainer)
-        cursor.execute(
+        slot_guard.execute(
+            cursor,
             "UPDATE sessions SET status = 'Booked', session_date = %s, session_time = %s, trainer_id = %s, "
-            "rescheduled = rescheduled OR %s, feed_sequence = feed_sequence + 1, cancel_source = NULL, "
+            "rescheduled = rescheduled OR %s, feed_sequence = feed_sequence + 1, cancel_source = NULL, double_booked = FALSE, "
             "restored_at = NOW() AT TIME ZONE 'UTC', restored_by = %s WHERE id = %s RETURNING restored_at",
             (day, moment, trainer, moved, (str(admin)[:120] or "admin"), session_id),
         )
