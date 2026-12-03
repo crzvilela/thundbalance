@@ -9,13 +9,14 @@ import { useLayoutItem } from './editor/useLayoutItem'
 import { useI18n } from '../i18n/I18nContext'
 import { resolveText } from '../utils/multilingual'
 import { resolveImageUrl } from '../api/landingPage'
+import { imageAttributes, metaOf } from '../utils/responsiveImage'
 
 // One client photo/video card. Click-to-select in edit mode, same pattern
 // as EditableImage — clicking it opens a dedicated panel (see
 // PropertiesPanel's TestimonialMediaPanel) to swap the media or edit the
 // caption/client name.
 function TestimonialMediaItem({ sectionId, index, item }) {
-  const { isEditMode, select, selection } = useLandingContent()
+  const { content, isEditMode, select, selection } = useLandingContent()
   const { language } = useI18n()
   const path = `sections.${sectionId}.media.${index}`
   const isSelected = isEditMode && selection?.type === 'testimonialMedia' && selection.path === path
@@ -57,7 +58,13 @@ function TestimonialMediaItem({ sectionId, index, item }) {
             className="w-full h-full object-cover"
           />
         ) : (
-          <OptimizedPicture src={resolveImageUrl(item.url)} alt={caption || ''} sizes="(min-width: 768px) 33vw, 100vw" className="w-full h-full object-cover" />
+          (() => {
+            // an upload with smaller copies (srcset, size, colour while it loads); old photos and the bundled ones as before
+            const meta = metaOf(content, item.url)
+            if (!meta) return <OptimizedPicture src={resolveImageUrl(item.url)} alt={caption || ''} sizes="(min-width: 768px) 33vw, 100vw" className="w-full h-full object-cover" />
+            const responsive = imageAttributes({ url: item.url, meta, sizes: '(min-width: 768px) 33vw, 100vw', resolve: resolveImageUrl })
+            return <img src={resolveImageUrl(item.url)} {...responsive.attributes} style={responsive.style} loading="lazy" decoding="async" alt={caption || ''} className="w-full h-full object-cover" />
+          })()
         )}
       </div>
 

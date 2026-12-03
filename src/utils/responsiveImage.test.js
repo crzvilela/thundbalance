@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { AA_TEXT, altOf, contrastRatio, focalFromClick, focalPosition, imageAttributes, imageKey, metaFromUpload, metaOf, pruneImageMeta, srcSetOf, textContrastOver } from './responsiveImage.js'
 
 const UUID = '0123456789abcdef0123456789abcdef'
@@ -67,4 +68,11 @@ test('the metadata of an image nothing uses any more is dropped when the content
   const content = { sections: { hero: { background: { image: URL } } }, imageMeta: { [UUID]: meta, [other]: { w: 1, h: 1, v: [] } } }
   assert.deepEqual(Object.keys(pruneImageMeta(content).imageMeta), [UUID])
   assert.equal(pruneImageMeta({ a: 1 }).imageMeta, undefined)
+})
+
+test('the testimonials use the copies of an upload too, and keep the old drawing for old photos', () => {
+  const source = readFileSync(new globalThis.URL('../components/Testimonials.jsx', import.meta.url), 'utf8')
+  assert.match(source, /metaOf\(content, item\.url\)/)
+  assert.match(source, /if \(!meta\) return <OptimizedPicture/)
+  assert.match(source, /\{\.\.\.responsive\.attributes\}/)
 })

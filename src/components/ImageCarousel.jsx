@@ -3,6 +3,8 @@ import { LazyMotion, m, AnimatePresence } from 'framer-motion'
 import { resolveImageUrl } from '../api/landingPage'
 import { useI18n } from '../i18n/I18nContext'
 import { resolveText } from '../utils/multilingual'
+import { useLandingContent } from '../content/LandingContentContext'
+import { imageAttributes, metaOf } from '../utils/responsiveImage'
 
 // swiping needs the drag feature: loaded only when a carousel is on the page
 const loadDragFeatures = () => import('./motionDrag').then(module => module.default)
@@ -20,6 +22,7 @@ function ImageCarousel({ items = [] }) {
   const [index, setIndex] = useState(0)
   const [direction, setDirection] = useState(0)
   const { language, t } = useI18n()
+  const { content } = useLandingContent()
 
   if (!items.length) return null
 
@@ -37,6 +40,8 @@ function ImageCarousel({ items = [] }) {
 
   const current = items[index]
   const currentCaption = resolveText(current.caption, language)
+  // an upload with smaller copies: the phone downloads a small one (srcset), with its colour while it loads; old photos are drawn as before
+  const responsive = imageAttributes({ url: current.image, meta: metaOf(content, current.image), sizes: '(min-width: 768px) 50vw, 100vw', resolve: resolveImageUrl })
 
   return (
     <div className="w-full">
@@ -46,6 +51,10 @@ function ImageCarousel({ items = [] }) {
           <m.img
             key={index}
             src={resolveImageUrl(current.image)}
+            {...responsive.attributes}
+            style={responsive.style}
+            loading="lazy"
+            decoding="async"
             alt={currentCaption || ''}
             drag="x"
             dragConstraints={{ left: 0, right: 0 }}

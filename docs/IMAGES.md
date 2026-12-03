@@ -19,7 +19,7 @@ Nunca se amplía una imagen: solo se hacen las copias más pequeñas que el orig
 
 ### En la web pública
 
-Cada imagen nueva guarda en el contenido sus medidas, sus copias, su color medio y una vista previa minúscula (`content.imageMeta`). La web usa `srcset` y `sizes` (el móvil descarga la copia pequeña), `width` y `height` (la página no salta), el color o la vista previa mientras carga, `fetchpriority="high"` sin carga diferida en el hero y carga diferida en el resto. **Las imágenes antiguas (solo una dirección, sin datos) se ven exactamente igual que antes.**
+Cada imagen nueva guarda en el contenido sus medidas, sus copias, su color medio y una vista previa minúscula (`content.imageMeta`). La web usa `srcset` y `sizes` (el móvil descarga la copia pequeña), `width` y `height` (la página no salta), el color o la vista previa mientras carga, `fetchpriority="high"` sin carga diferida en el hero y carga diferida en el resto. Esto vale para el hero, los fondos, las fotos de servicios y de contenido, **el carrusel y las fotos de los testimonios** (en estos dos últimos, sin punto focal ni blanco y negro). **Las imágenes antiguas (solo una dirección, sin datos) se ven exactamente igual que antes.**
 
 ### Encuadre y estilo (editor)
 
