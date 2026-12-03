@@ -40,6 +40,7 @@ Corpo `{"segment": "…"}`; resposta **sempre** 200 com `{"match": true|false}` 
 1. Entra por **/login** como qualquer pessoa. Depois de autenticado e confirmado como admin, o site leva-o ao painel.
 2. Pode guardar o endereço do painel como favorito (aparece em **Estado del sistema → Ruta de acceso al panel**, com o botão "Copiar"). Se abrir o favorito sem sessão, vê o login nesse endereço e, depois de entrar, volta à página do favorito.
 3. **Se perder o favorito**: basta entrar por /login. Não há nenhum passo manual.
+4. **Ou só com a palavra-passe do painel**: no endereço secreto aparece o ecrã «Acceso» (ver a secção seguinte).
 
 ## Regenerar o caminho
 
@@ -68,3 +69,56 @@ Em **Estado del sistema → Ruta de acceso al panel → Regenerar la ruta** (ped
 - O caminho esconde, não protege: quem tiver o endereço ainda precisa do login de admin.
 - O limitador do varrimento conta por endereço; atrás de uma rede partilhada (um escritório, um operador móvel) um varrimento de outra pessoa pode abrandar quem partilha o endereço durante 15 minutos.
 - Na documentação antiga de outros módulos (`docs/*.md`) aparecem os nomes das rotas da API do painel; isso descreve a API (que não responde a quem não é admin), não o endereço do painel no navegador.
+
+## Entrada com a palavra-passe do painel (sem email)
+
+É uma **segunda** porta para o painel, **ao lado** do login atual (email / Google), que não muda. No endereço secreto, sem sessão, aparece o ecrã **«Acceso»**: só um campo de palavra-passe (e um link «Entrar con correo electrónico» que abre o login de sempre, no mesmo endereço).
+
+### Como funciona
+
+1. **O caminho.** É o mesmo do resto deste documento (`site_settings`, 14 caracteres `a-z0-9`). Se a variável **`ADMIN_ENTRY_PATH`** estiver definida no servidor (14 caracteres `a-z0-9`), **tem prioridade**: o painel passa a viver nesse endereço e o botão «Regenerar» fica desativado (muda-se na variável). Um valor com formato errado é ignorado, com um aviso no log que não mostra o valor.
+2. **O ecrã.** Um endereço desconhecido com o formato do caminho → `POST /route-check` (sempre 200, mesma forma, tempo constante, 10/min por endereço, nunca devolve o caminho) → se for o certo, «Acceso»; senão, a 404 normal. O ecrã tem `noindex`, rótulos visíveis, erro anunciado (`role="alert"`), botão mostrar/ocultar. O código do ecrã e o SDK do Firebase só se descarregam aí; o painel só depois de o servidor confirmar que é o admin. O caminho nunca está no bundle.
+3. **A palavra-passe.** Guarda-se **só como hash Argon2id** (`argon2-cffi`, 19 MiB, 2 passagens) na tabela `admin_credentials` (uma linha, criada de forma idempotente). Regras: **mínimo 16 caracteres**, máximo 128, recusa palavras-passe comuns / sequências / poucos caracteres diferentes e qualquer uma que contenha o `ADMIN_EMAIL` (ou a parte antes do `@`).
+4. **`POST /admin-entry/login`** `{segment, password, challenge?}`:
+   - resposta **igual** para caminho errado e palavra-passe errada (401 `invalid_credentials`, mesma mensagem e tamanho); o hash é sempre verificado (mesmo sem caminho certo ou sem palavra-passe definida), comparação em tempo constante;
+   - pausa fixa curta (1 s) depois de cada falha;
+   - **5 falhas por endereço em 15 min** → 429 com `Retry-After`;
+   - **10 falhas no total em 15 min** → a entrada fecha **para toda a gente** durante 15 min (429 + `Retry-After`; fica no registo como «Bloqueo para todos»);
+   - a partir da 2.ª tentativa depois de uma falha é exigido o **desafio anti-robô** (`backend/challenge.py`, o mesmo dos formulários);
+   - com sucesso: um **custom token** do Firebase para o uid do admin (procurado a partir do `ADMIN_EMAIL` com o Admin SDK, com a claim `tb_entry`); o navegador faz `signInWithCustomToken` (sessão só deste separador).
+5. **No servidor.** `require_admin` (e o escudo do `/admin`, e o `is_admin` de `/me/roles`) só aceitam um login do tipo `custom` se o uid for **o do admin** e o token trouxer a claim `tb_entry`; o email tem de ser o `ADMIN_EMAIL` verificado e a revogação continua a ser verificada, como no login normal.
+6. **Inatividade.** Uma sessão aberta com a palavra-passe termina ao fim de **60 minutos sem atividade** no painel (`src/admin/idleLogout.js`). O login normal não é afetado.
+
+### `ADMIN_BOOTSTRAP_PASSWORD` (arranque e recuperação)
+
+Opcional. Ao arrancar, se o valor for **novo**, passa a ser a palavra-passe do painel. «Novo» compara-se com um **hash Argon2id do valor** (nunca se guarda em claro). O mesmo valor noutro arranque não faz nada (idempotente), por isso a palavra-passe mudada no painel mantém-se. No log fica só o evento («the panel password was set from ADMIN_BOOTSTRAP_PASSWORD»), nunca o valor. Um valor que não cumpre as regras é recusado (aviso no log com o motivo, sem o valor).
+
+**Recuperar o acesso:** pôr um valor **novo** em `ADMIN_BOOTSTRAP_PASSWORD` no Render e reiniciar. Depois de entrar, mudar a palavra-passe no painel (pode-se então apagar a variável ou deixá-la: com o mesmo valor não volta a mexer).
+
+### No painel: Estado del sistema → «Acceso al panel» (ES/EN)
+
+- Resumo: palavra-passe definida ou não, entrada bloqueada (se estiver), última entrada com palavra-passe, falhas nas últimas 24 h.
+- Endereço completo com **Copiar** e **Regenerar** (com confirmação; desativado quando vem de `ADMIN_ENTRY_PATH`).
+- **Mudar a palavra-passe:** atual + nova duas vezes, com indicador de força. Ao guardar, o hash é substituído e todas as sessões do admin são revogadas (`revoke_refresh_tokens`): volta-se a entrar.
+- **Últimos 20 acessos** com palavra-passe (data, resultado, um hash curto do endereço com chave do servidor). Nunca palavras-passe, nunca endereços IP. Vêm do `admin_audit_log`.
+
+### Configuração no Render
+
+| Variável | Obrigatória | Para quê |
+|---|---|---|
+| `ADMIN_EMAIL` | sim | o admin (já existia) |
+| Credenciais do Firebase Admin (as que já existem) | sim | sem elas não há custom token: a entrada responde 503 e o login normal continua a funcionar |
+| `ADMIN_ENTRY_PATH` | não | fixa o caminho (14 caracteres `a-z0-9`); sem ela usa-se o da base de dados |
+| `ADMIN_BOOTSTRAP_PASSWORD` | não | primeira palavra-passe / recuperação (mín. 16 caracteres) |
+
+### Onde está o código
+
+| O quê | Onde |
+|---|---|
+| Hash, regras, arranque, login, limites, auditoria | `backend/admin_entry.py` |
+| `ADMIN_ENTRY_PATH` com prioridade | `backend/admin_access.py` |
+| Custom token, revogar sessões | `backend/firebase_accounts.py` (`custom_token`, `revoke_logins`) |
+| Ecrã «Acceso» | `src/pages/AdminEntry.jsx`, `src/routes/UnknownOrAdmin.jsx` |
+| Definições | `src/admin/AccessPath.jsx`, `src/admin/passwordStrength.js` |
+| Inatividade | `src/admin/idleLogout.js` |
+| Testes (valores falsos) | `backend/test_admin_entry.py`, `src/admin/passwordStrength.test.js`, `src/routes/adminAccess.spec.jsx` |

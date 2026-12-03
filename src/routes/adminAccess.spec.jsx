@@ -8,7 +8,7 @@ import { isGenericNotFound } from '../api/admin'
 vi.setConfig({ testTimeout: 30000 })                     // the first load of a lazy page can be slow when the whole suite runs at once
 const FAKE = 'fakepath0123ab'
 const OTHER = 'otherpath4567c'
-const store = vi.hoisted(() => ({ user: null, roles: null, routeChecks: [], adminLoaded: 0, adminBase: '', match: false, adminChunkRequests: [] }))
+const store = vi.hoisted(() => ({ user: null, roles: null, routeChecks: [], adminLoaded: 0, adminBase: '', match: false, adminChunkRequests: [], entries: [], entryAnswer: null, customTokens: [] }))
 
 vi.mock('../firebase/authModule.js', () => ({
   auth: { get currentUser() { return store.user } },
@@ -18,6 +18,7 @@ vi.mock('../firebase/authModule.js', () => ({
 vi.mock('firebase/auth', () => ({
   signInWithPopup: vi.fn(), signInWithEmailAndPassword: vi.fn(), createUserWithEmailAndPassword: vi.fn(), updateProfile: vi.fn(), sendEmailVerification: vi.fn(),
   signOut: vi.fn(), onAuthStateChanged: (auth, callback) => { setTimeout(() => callback(store.user), 0); return () => {} },
+  signInWithCustomToken: vi.fn(async (auth, token) => { store.customTokens.push(token) }), setPersistence: vi.fn(async () => {}), browserSessionPersistence: 'session',
 }))
 vi.mock('../firebase/auth', () => ({ auth: { get currentUser() { return store.user } }, googleProvider: {} }))
 // the panel itself: replaced by a marker. The factory runs only when the module is requested: that is what is counted.
@@ -35,6 +36,11 @@ function server() {
       return json({ match: store.match })
     }
     if (path.startsWith('/me/roles')) return json(store.roles || { is_admin: false, is_trainer: false })
+    if (path.startsWith('/admin-entry/login')) {
+      store.entries.push(JSON.parse(options.body || '{}'))
+      const [data, status, retry] = store.entryAnswer || [{ detail: { code: 'invalid_credentials', message: 'x', challenge: true } }, 401]
+      return { ...json(data, status), headers: { get: (name) => (name === 'Retry-After' ? retry || null : null) } }
+    }
     return json({})
   }))
 }
@@ -60,6 +66,9 @@ beforeEach(() => {
   store.routeChecks = []
   store.match = false
   store.adminBase = ''
+  store.entries = []
+  store.entryAnswer = null
+  store.customTokens = []
   localStorage.clear()
   localStorage.setItem('tb_cookie_consent', JSON.stringify({ external: false }))
   localStorage.setItem('tb_language', 'en')
@@ -94,14 +103,61 @@ describe('a visitor', () => {
     expect(screen.queryByTestId('admin-panel')).toBeNull()
   })
 
-  it('with the right bookmark the login shows (not the panel) at the same address', async () => {
+  it('with the right bookmark the "Access" screen shows (password only, not the panel) at the same address', async () => {
     store.match = true
     await visit(`/${FAKE}/clients`)
     await waitFor(() => expect(store.routeChecks).toEqual([{ segment: FAKE }]))
     expect(screen.queryByTestId('admin-panel')).toBeNull()
-    expect(await screen.findByRole('button', { name: /^login$|sign in|iniciar/i }, { timeout: 8000 })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Access' }, { timeout: 8000 })).toBeTruthy()
+    expect(screen.getByLabelText('Password')).toBeTruthy()
+    expect(screen.queryByLabelText(/e-?mail/i)).toBeNull()                 // no e-mail field: the password only
+    expect(document.querySelector('meta[name="robots"]')?.content).toContain('noindex')
     expect(notFound()).toBeNull()
-    expect(window.location.pathname).toBe(`/${FAKE}/clients`)           // it will come back here after signing in
+    expect(window.location.pathname).toBe(`/${FAKE}/clients`)           // the panel opens here after signing in
+  })
+
+  it('a wrong password gets the generic answer and nothing is signed in', async () => {
+    store.match = true
+    await visit(`/${FAKE}`)
+    const field = await screen.findByLabelText('Password', {}, { timeout: 8000 })
+    const { fireEvent } = await import('@testing-library/react')
+    fireEvent.change(field, { target: { value: 'Fake-Wrong-Pw-0000-aa' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Access denied.')).toBeTruthy()
+    expect(store.entries[0]).toEqual({ segment: FAKE, password: 'Fake-Wrong-Pw-0000-aa' })
+    expect(field.value).toBe('')                                            // the password is not kept on the screen
+    expect(store.customTokens).toEqual([])
+  })
+
+  it('too many attempts say how long to wait', async () => {
+    store.match = true
+    store.entryAnswer = [{ detail: { code: 'rate_limited', message: 'x' } }, 429, '900']
+    await visit(`/${FAKE}`)
+    const field = await screen.findByLabelText('Password', {}, { timeout: 8000 })
+    const { fireEvent } = await import('@testing-library/react')
+    fireEvent.change(field, { target: { value: 'Fake-Wrong-Pw-0000-aa' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Too many attempts. Try again in 15 minutes.')).toBeTruthy()
+  })
+
+  it('a right password signs in with the custom token from the server', async () => {
+    store.match = true
+    store.entryAnswer = [{ token: 'fake-custom-token' }, 200]
+    await visit(`/${FAKE}`)
+    const field = await screen.findByLabelText('Password', {}, { timeout: 8000 })
+    const { fireEvent } = await import('@testing-library/react')
+    fireEvent.change(field, { target: { value: 'Fake-Right-Pw-1111-aa' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(store.customTokens).toEqual(['fake-custom-token']), { timeout: 8000 })
+  })
+
+  it('the usual e-mail login is one click away', async () => {
+    store.match = true
+    await visit(`/${FAKE}/clients`)
+    const { fireEvent } = await import('@testing-library/react')
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with e-mail' }, { timeout: 8000 }))
+    expect(await screen.findByRole('button', { name: /^login$|sign in|iniciar/i }, { timeout: 8000 })).toBeTruthy()
+    expect(await screen.findByLabelText(/e-?mail/i)).toBeTruthy()
   })
 
   it('never downloads the panel: not on the home page, not on the login, not on an unknown path', async () => {

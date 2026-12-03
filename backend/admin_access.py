@@ -13,6 +13,8 @@ This is one more layer of hiding on top of the real protection (the login and `r
 import hashlib
 import hmac
 import logging
+import os
+import re
 import secrets
 import string
 import threading
@@ -78,13 +80,42 @@ def ensure_admin_path():
         conn.close()
 
 
+ENV_PATH = "ADMIN_ENTRY_PATH"
+_env_warned = False
+
+
+def _env_path():
+    """ADMIN_ENTRY_PATH when it is set AND has the right form (14 characters a-z 0-9), else None (a wrong value is ignored, with a warning
+    that never shows it)."""
+    global _env_warned
+    value = os.getenv(ENV_PATH, "").strip()
+    if not value:
+        return None
+    if re.fullmatch(r"[a-z0-9]{%d}" % LENGTH, value):
+        return value
+    if not _env_warned:
+        _env_warned = True
+        logger.warning("%s is ignored: it must be %d characters a-z and 0-9", ENV_PATH, LENGTH)
+    return None
+
+
+def path_from_env():
+    return _env_path() is not None
+
+
 def current_path():
-    """The secret path (read from the database every time: a rotation is effective at once for every instance)."""
-    return ensure_admin_path()
+    """The secret path: ADMIN_ENTRY_PATH when it is set, else the database (read every time: a rotation is effective at once everywhere)."""
+    return _env_path() or ensure_admin_path()
+
+
+class PathFromEnvironment(Exception):
+    """The path comes from ADMIN_ENTRY_PATH: it can only be changed there."""
 
 
 def rotate():
     """A new path; the previous one stops working at once. Returns the new one."""
+    if path_from_env():
+        raise PathFromEnvironment()
     old = ensure_admin_path()
     new = _generate()
     while new == old:
@@ -196,7 +227,11 @@ def register_admin_access_routes(app, require_admin):
 
     @app.post("/admin/settings/admin-path/rotate")
     def rotate_path(claims=Depends(require_admin)):
-        value = rotate()
+        try:
+            value = rotate()
+        except PathFromEnvironment:
+            from api_guard import error
+            raise error(409, "path_from_env", "La ruta viene de la variable ADMIN_ENTRY_PATH del servidor: cámbiala allí. / The path comes from the server variable ADMIN_ENTRY_PATH: change it there.") from None
         audit({"sub": str((claims or {}).get("sub") or "")[:8]}, "admin_path_rotate", None, "ok")        # the action and the abbreviated uid: never the value
         return {"admin_path": value}
 

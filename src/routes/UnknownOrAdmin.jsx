@@ -6,13 +6,14 @@ import { ADMIN_SEGMENT } from '../admin/adminUrl.js'
 import { useRoles } from '../roles/rolesContext'
 const NotFound = lazy(() => import('../pages/NotFound'))
 const Login = lazy(() => import('../pages/Login'))           // (it brings the sign-in code: not part of the first load)
+const AdminEntry = lazy(() => import('../pages/AdminEntry'))  // the panel password screen ("Acceso"): only at the secret address
 
 // The "*" route: every address the site does not know. For everybody it is the ordinary 404 (the same page, the same text, no redirect, no hint), except in
 // two cases, both about the admin panel (docs/ADMIN_ACCESS.md):
 //   1. The address starts with the SECRET segment of the panel and the server has confirmed that the signed-in person is the administrator: the panel.
 //      (The panel is a separate file that is requested only now: a visitor, a client or a trainer never downloads it.)
-//   2. The same address without a session: the browser asks POST /route-check whether the segment is the secret one. If it is, the login shows and,
-//      once signed in, the administrator comes back here; if it is not, it is the ordinary 404.
+//   2. The same address without a session: the browser asks POST /route-check whether the segment is the secret one. If it is, the "Acceso" screen
+//      shows (the panel password only; the usual e-mail login is one click away) and, once signed in, the panel opens here; if it is not, the ordinary 404.
 // The old address /admin (and /admin/...) is a 404 for everybody, except that the signed-in administrator is sent to the new address (old links and bookmarks).
 const AdminApp = lazy(() => import('../admin/AdminApp'))
 
@@ -49,6 +50,7 @@ export default function UnknownOrAdmin() {
   const signedOut = rolesState.status === 'signed-out'
   const asking = looksLikeSecret && signedOut
   const match = useRouteCheck(first, asking)
+  const [withEmail, setWithEmail] = useState(false)
 
   if (!looksLikeSecret && !oldAddress) return <NotFound />
   if (waitingForRoles) return <Waiting />
@@ -56,7 +58,8 @@ export default function UnknownOrAdmin() {
   if (isAdmin && looksLikeSecret && first === roles.admin_path) return <AdminApp base={first} />
   if (asking) {
     if (match === null) return <Waiting />
-    if (match) return <Login returnTo={`${pathname}${search}${hash}`} />
+    if (match && withEmail) return <Login returnTo={`${pathname}${search}${hash}`} />
+    if (match) return <AdminEntry segment={first} onUseEmail={() => setWithEmail(true)} />
   }
   return <NotFound />
 }

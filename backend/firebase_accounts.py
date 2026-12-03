@@ -209,6 +209,19 @@ def get_user_by_email(email):
         raise AccountError(type(error).__name__) from error
 
 
+def custom_token(uid, claims=None):
+    """A Firebase custom token (str) for this uid, with these developer claims (admin_entry.py). Needs the service account."""
+    auth = _auth()
+    token = auth.create_custom_token(uid, claims or None)
+    return token.decode("ascii") if isinstance(token, bytes) else str(token)
+
+
+def revoke_logins(uid):
+    """Every session of this account must sign in again (its refresh tokens are revoked); the cache of checked tokens is emptied."""
+    _auth().revoke_refresh_tokens(uid)
+    forget_checked_tokens()
+
+
 def set_password(uid, password):
     auth = _auth()
     try:

@@ -570,6 +570,9 @@ def register_trainer_area_routes(app, require_admin, verify_token, admin_email):
         provider = (claims.get("firebase") or {}).get("sign_in_provider") if isinstance(claims.get("firebase"), dict) else None
         verified = claims.get("email_verified") is True or provider == "google.com"
         is_admin = bool(email) and bool(_email(admin_email)) and email == _email(admin_email) and verified
+        if is_admin and provider == "custom":                 # a login by the panel password: only the administrator's own uid (admin_entry.py)
+            import admin_entry
+            is_admin = admin_entry.custom_login_ok(claims, admin_email)
         trainer = None
         if _trusted_email(claims):
             trainer = with_cursor(lambda cursor: find_active_access(cursor, email, claims.get("sub") or claims.get("user_id")))

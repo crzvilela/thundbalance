@@ -61,6 +61,7 @@ import inbox
 import reschedule_requests
 from features import client_calendar_enabled, reschedule_min_hours_before
 import admin_access
+import admin_entry
 import admin_overview
 from contact_messages import register_contact_routes
 from trial_notifications import notify_trial_requested
@@ -237,6 +238,8 @@ def require_admin(authorization: str | None = Header(default=None)):
     token_email = str(claims.get("email", "")).strip().casefold()
     if not ADMIN_EMAIL or token_email != ADMIN_EMAIL:
         raise HTTPException(status_code=403, detail="Administrator access required")
+    if not admin_entry.custom_login_ok(claims, ADMIN_EMAIL):   # a login by the panel password (custom token): only the administrator's own uid
+        raise HTTPException(status_code=403, detail="Administrator access required")
     if not is_email_verified(claims):                      # the e-mail of the administrator's login must be verified
         raise HTTPException(status_code=403, detail={"code": "email_not_verified", "message": "Verifica tu correo para entrar al panel. / Verify your e-mail to use the panel."})
     _check_revocation(token, strict=True)
@@ -277,7 +280,8 @@ def _authorization_is_admin(authorization):
         return False
     if claims.get("iss") != f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}":
         return False
-    return bool(ADMIN_EMAIL) and str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL and is_email_verified(claims)
+    return (bool(ADMIN_EMAIL) and str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL and is_email_verified(claims)
+            and admin_entry.custom_login_ok(claims, ADMIN_EMAIL))
 
 
 _NOT_FOUND_PATH = "/__not_found__"
@@ -322,6 +326,7 @@ require_account = require_inbox_user
 
 register_admin_routes(app, require_admin)
 admin_access.register_admin_access_routes(app, require_admin)          # /route-check, /admin/access-path, rotation of the secret path of the panel
+admin_entry.register_admin_entry_routes(app, require_admin, lambda: ADMIN_EMAIL)    # the entry by the panel password (docs/ADMIN_ACCESS.md)
 trainer_area.register_trainer_area_routes(app, require_admin, verified_claims, ADMIN_EMAIL)
 admin_calendar.register_admin_calendar_routes(app, require_admin)
 register_client_lifecycle_routes(
