@@ -24,6 +24,7 @@ from fastapi import Depends, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+import admin_emails
 import client_erasure
 import client_lifecycle
 import export_html
@@ -298,7 +299,7 @@ def register_privacy_routes(app, require_admin, require_client, own_user_id, is_
             raise HTTPException(status_code=422, detail={
                 "code": "confirmation_required", "message": "Confirma que quieres pedir la eliminación. / Confirm that you want to ask for the deletion.",
             })
-        if str(claims.get("email", "")).strip().casefold() == str(admin_email).strip().casefold():
+        if admin_emails.contains(admin_email, claims.get("email")):
             raise HTTPException(status_code=403, detail={"code": "protected_account", "message": "Esta cuenta no se puede eliminar. / This account cannot be deleted."})
 
         def create(cursor):

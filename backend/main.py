@@ -61,6 +61,7 @@ import inbox
 import reschedule_requests
 from features import client_calendar_enabled, reschedule_min_hours_before
 import admin_access
+import admin_emails
 import admin_entry
 import admin_overview
 from contact_messages import register_contact_routes
@@ -182,6 +183,18 @@ FIREBASE_PROJECT_ID = os.getenv("FIREBASE_PROJECT_ID", "thundbalance").strip()
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "").strip().casefold()
 if not ADMIN_EMAIL:
     logging.getLogger("thundbalance.accounts").warning("ADMIN_EMAIL is not set: NOBODY can use the admin panel until it is")
+
+
+def _admin_group():
+    """ADMIN_EMAIL (the main administrator) + the addresses of ADMIN_EMAILS, as a comma separated text (admin_emails.py)."""
+    return admin_emails.group(ADMIN_EMAIL) if ADMIN_EMAIL else ""
+
+
+def is_admin_address(email):
+    return admin_emails.contains(_admin_group(), email)
+
+
+ADMIN_ALL = _admin_group()              # for the modules that receive the addresses once, at start
 firebase_token_request = GoogleAuthRequest()
 
 
@@ -236,7 +249,7 @@ def require_admin(authorization: str | None = Header(default=None)):
         raise HTTPException(status_code=401, detail="Invalid login issuer")
 
     token_email = str(claims.get("email", "")).strip().casefold()
-    if not ADMIN_EMAIL or token_email != ADMIN_EMAIL:
+    if not is_admin_address(token_email):
         raise HTTPException(status_code=403, detail="Administrator access required")
     if not admin_entry.custom_login_ok(claims, ADMIN_EMAIL):   # a login by the panel password (custom token): only the administrator's own uid
         raise HTTPException(status_code=403, detail="Administrator access required")
@@ -280,7 +293,7 @@ def _authorization_is_admin(authorization):
         return False
     if claims.get("iss") != f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}":
         return False
-    return (bool(ADMIN_EMAIL) and str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL and is_email_verified(claims)
+    return (is_admin_address(str(claims.get("email", ""))) and is_email_verified(claims)
             and admin_entry.custom_login_ok(claims, ADMIN_EMAIL))
 
 
@@ -310,7 +323,7 @@ def require_client(authorization: str | None = Header(default=None), request: Re
     (trainer_area.py) has no client rights and is turned away with 403. Routes that change data also check the login was not revoked."""
     claims = verified_claims(authorization, check_revoked=_is_sensitive(request))
     token_email = str(claims.get("email", "")).strip().casefold()
-    if token_email != ADMIN_EMAIL and trainer_area.is_active_trainer_email(token_email):
+    if not is_admin_address(token_email) and trainer_area.is_active_trainer_email(token_email):
         raise trainer_area.trainer_turned_away()
     return claims
 
@@ -327,10 +340,10 @@ require_account = require_inbox_user
 register_admin_routes(app, require_admin)
 admin_access.register_admin_access_routes(app, require_admin)          # /route-check, /admin/access-path, rotation of the secret path of the panel
 admin_entry.register_admin_entry_routes(app, require_admin, lambda: ADMIN_EMAIL)    # the entry by the panel password (docs/ADMIN_ACCESS.md)
-trainer_area.register_trainer_area_routes(app, require_admin, verified_claims, ADMIN_EMAIL)
+trainer_area.register_trainer_area_routes(app, require_admin, verified_claims, ADMIN_ALL)
 admin_calendar.register_admin_calendar_routes(app, require_admin)
 register_client_lifecycle_routes(
-    app, require_admin, ADMIN_EMAIL,
+    app, require_admin, ADMIN_ALL,
     upload_dir=os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads"),
 )
 
@@ -459,12 +472,12 @@ admin_overview.register_overview_routes(app, require_admin)                 # /a
 # defined further down: looked up when a request arrives
 privacy.register_privacy_routes(
     app, require_admin, require_client, lambda claims: _own_user_id(claims), lambda claims: is_email_verified(claims),
-    lambda: email_not_verified(), ADMIN_EMAIL,
+    lambda: email_not_verified(), ADMIN_ALL,
 )
 
 
 def _is_admin(claims):
-    return bool(ADMIN_EMAIL) and str(claims.get("email", "")).strip().casefold() == ADMIN_EMAIL
+    return is_admin_address(str(claims.get("email", "")))
 
 
 def is_email_verified(decoded_token):

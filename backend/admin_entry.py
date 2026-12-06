@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
 import admin_access
+import admin_emails
 import challenge
 import firebase_accounts
 import web_safety
@@ -154,9 +155,9 @@ def policy_problem(password, admin_email=""):
     if len(password) > MAX_LENGTH:
         return "too_long"
     lower = password.casefold()
-    email = str(admin_email or "").strip().casefold()
-    if email and (email in lower or (len(email.split("@")[0]) >= 4 and email.split("@")[0] in lower)):
-        return "contains_email"
+    for email in admin_emails.parse(admin_email):
+        if email in lower or (len(email.split("@")[0]) >= 4 and email.split("@")[0] in lower):
+            return "contains_email"
     core = re.sub(r"^[\W\d_]+|[\W\d_]+$", "", lower)
     if lower in COMMON or core in COMMON or len(set(password)) < 6 or any(lower in sequence for sequence in SEQUENCES):
         return "too_common"
@@ -213,7 +214,7 @@ def bootstrap(admin_email=""):
 # ----------------------------------------------------------------------------------------------------------------------------- the admin uid
 def admin_uid(admin_email):
     """The Firebase uid of ADMIN_EMAIL (Admin SDK), cached 10 minutes (1 minute when it could not be found). None when unknown."""
-    email = str(admin_email or "").strip().casefold()
+    email = admin_emails.primary(admin_email)               # the panel password is the main administrator's (the first address)
     if not email:
         return None
     now = time.monotonic()

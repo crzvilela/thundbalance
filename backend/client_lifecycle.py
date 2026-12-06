@@ -38,6 +38,7 @@ from safe_log import log_error, safe_error
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
+import admin_emails
 import calendar_sync
 import client_erasure
 import firebase_accounts as accounts
@@ -120,7 +121,7 @@ def _refuse_protected(email, firebase_uid, claims, admin_email):
     caller_email = _norm((claims or {}).get("email"))
     caller_uid = (claims or {}).get("user_id") or (claims or {}).get("sub")
     protected = (
-        (target_email and target_email in {_norm(admin_email), caller_email})
+        (target_email and (target_email in admin_emails.parse(admin_email) or target_email == caller_email))
         or (firebase_uid and caller_uid and firebase_uid == caller_uid)
     )
     if protected:

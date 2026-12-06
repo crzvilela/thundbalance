@@ -33,6 +33,7 @@ from fastapi import Depends, HTTPException, Query
 from pydantic import BaseModel, StrictBool
 
 import admin_access
+import admin_emails
 import availability
 import firebase_accounts as accounts
 import validators
@@ -445,7 +446,7 @@ def evaluate_grant(cursor, trainer_id, email, admin_email, today=None):
         raise _account_unavailable(error) from None
     account_exists = account is not None
     email_verified = bool(account and account.get("email_verified"))
-    is_admin = email == _email(admin_email)
+    is_admin = admin_emails.contains(admin_email, email)
 
     cursor.execute("SELECT trainer_id FROM trainer_access WHERE revoked_at IS NULL AND email = %s", (email,))
     row = cursor.fetchone()
@@ -530,7 +531,7 @@ def register_trainer_area_routes(app, require_admin, verify_token, admin_email):
     def _trusted_email(claims):
         """The e-mail of the token counts when it is verified, or when it is the administrator's (who may also
         be a trainer: the admin account is trusted by its e-mail everywhere else too)."""
-        return claims.get("email_verified") is True or (bool(_email(admin_email)) and _email(claims.get("email")) == _email(admin_email))
+        return claims.get("email_verified") is True or admin_emails.contains(admin_email, claims.get("email"))
 
     def with_cursor(work):
         conn = get_connection()
@@ -570,7 +571,7 @@ def register_trainer_area_routes(app, require_admin, verify_token, admin_email):
         provider = (claims.get("firebase") or {}).get("sign_in_provider") if isinstance(claims.get("firebase"), dict) else None
         import admin_entry
         verified = claims.get("email_verified") is True or provider == "google.com" or admin_entry.is_entry_token(claims)
-        is_admin = bool(email) and bool(_email(admin_email)) and email == _email(admin_email) and verified
+        is_admin = admin_emails.contains(admin_email, email) and verified
         if is_admin and provider == "custom":                 # a login by the panel password: only the administrator's own uid (admin_entry.py)
             is_admin = admin_entry.custom_login_ok(claims, admin_email)
         trainer = None

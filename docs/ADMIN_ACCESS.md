@@ -122,3 +122,12 @@ Opcional. Ao arrancar, se o valor for **novo**, passa a ser a palavra-passe do p
 | Definições | `src/admin/AccessPath.jsx`, `src/admin/passwordStrength.js` |
 | Inatividade | `src/admin/idleLogout.js` |
 | Testes (valores falsos) | `backend/test_admin_entry.py`, `src/admin/passwordStrength.test.js`, `src/routes/adminAccess.spec.jsx` |
+
+## Mais de um administrador (`ADMIN_EMAILS`)
+
+- `ADMIN_EMAIL` continua a ser o **administrador principal**: é o dono da entrada com palavra-passe do painel e o endereço que nunca recebe mensagens gerais da caixa de entrada.
+- `ADMIN_EMAILS` (opcional) acrescenta mais administradores, **separados por vírgulas** (`primeiro@exemplo.com,segundo@exemplo.com`). Nenhum email está no código.
+- Os administradores extra entram pelo **login normal** (`/login`, com o email **verificado** ou com Google) e têm os mesmos direitos no painel. O ecrã «Acceso» com palavra-passe é só do principal: a sessão que o servidor cria nesse caso só é aceite para o uid da conta do `ADMIN_EMAIL`.
+- Sem `ADMIN_EMAIL` ninguém é administrador, mesmo que `ADMIN_EMAILS` exista.
+- Nenhuma conta de administrador pode ser apagada pelo painel nem pelo pedido de eliminação (`protected_account`). A regra de palavra-passe «não conter o email do admin» vale para todos os endereços.
+- Código: `backend/admin_emails.py`; testes: `backend/test_admin_emails.py`.
