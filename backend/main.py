@@ -471,7 +471,7 @@ def is_email_verified(decoded_token):
     """THE one answer to "is the e-mail of this login verified?": the token says email_verified, or the login is made with Google
     (provider google.com: Google only gives verified addresses). A token that says nothing counts as NOT verified."""
     claims = decoded_token or {}
-    if claims.get("email_verified") is True:
+    if claims.get("email_verified") is True or admin_entry.is_entry_token(claims):       # (the second: the panel password, admin_entry.py)
         return True
     return str((claims.get("firebase") or {}).get("sign_in_provider") or "") == "google.com"
 

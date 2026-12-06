@@ -568,10 +568,10 @@ def register_trainer_area_routes(app, require_admin, verify_token, admin_email):
         email = _email(claims.get("email"))
         # the administrator: the configured address (none = nobody) AND a verified e-mail, as require_admin asks
         provider = (claims.get("firebase") or {}).get("sign_in_provider") if isinstance(claims.get("firebase"), dict) else None
-        verified = claims.get("email_verified") is True or provider == "google.com"
+        import admin_entry
+        verified = claims.get("email_verified") is True or provider == "google.com" or admin_entry.is_entry_token(claims)
         is_admin = bool(email) and bool(_email(admin_email)) and email == _email(admin_email) and verified
         if is_admin and provider == "custom":                 # a login by the panel password: only the administrator's own uid (admin_entry.py)
-            import admin_entry
             is_admin = admin_entry.custom_login_ok(claims, admin_email)
         trainer = None
         if _trusted_email(claims):

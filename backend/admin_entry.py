@@ -236,6 +236,13 @@ def forget_uid():
         _uid_cache.update(email=None, uid=None, until=0.0)
 
 
+def is_entry_token(claims):
+    """A login made with the custom token that THIS server gives after the panel password (only the server can sign it, and it only signs it for the
+    administrator's uid): the password was the proof, so the e-mail of the account does not have to be verified (it may not even receive mail)."""
+    firebase = claims.get("firebase") if isinstance(claims.get("firebase"), dict) else {}
+    return str(firebase.get("sign_in_provider") or "") == "custom" and claims.get(CLAIM) == "password"
+
+
 def custom_login_ok(claims, admin_email):
     """A login made with a custom token is the administrator's ONLY when it carries our claim and its uid is the administrator's. Any other
     kind of login (e-mail, Google) is not judged here (True)."""

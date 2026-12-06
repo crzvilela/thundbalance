@@ -200,6 +200,13 @@ class AdminEntry(unittest.TestCase):
                     with self.assertRaises(main.HTTPException) as caught:
                         main.require_admin("Bearer t")
                     self.assertEqual(caught.exception.status_code, 403)
+        unverified = {**good, "email_verified": False}                                    # the panel password is the proof: the e-mail need not be verified
+        with mock.patch.object(main.id_token, "verify_firebase_token", return_value=dict(unverified)), mock.patch.object(main, "_check_revocation"):
+            self.assertTrue(main._authorization_is_admin("Bearer t"))
+            self.assertEqual(main.require_admin("Bearer t")["sub"], FAKE_UID)
+        no_claim = {k: v for k, v in unverified.items() if k != admin_entry.CLAIM}
+        with mock.patch.object(main.id_token, "verify_firebase_token", return_value=no_claim), mock.patch.object(main, "_check_revocation"):
+            self.assertFalse(main._authorization_is_admin("Bearer t"))
         email_login = {"iss": ISS, "email": ADMIN, "email_verified": True, "sub": "uid-email-login", "firebase": {"sign_in_provider": "password"}}
         with mock.patch.object(main.id_token, "verify_firebase_token", return_value=email_login), mock.patch.object(main, "_check_revocation"):
             self.assertEqual(main.require_admin("Bearer t")["sub"], "uid-email-login")          # the usual login does not change
