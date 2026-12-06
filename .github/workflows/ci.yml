@@ -59,6 +59,8 @@ jobs:
       # a database on this very machine (the tests refuse to write anywhere else); the password is the service container's own, invented one
       DATABASE_URL: postgresql://postgres:ci-only-password@localhost:5432/thundbalance
       ADMIN_EMAIL: admin@example.test
+      # the suite tests the whole site; the landing-only mode (the default when nothing is set) has its own tests (docs/SITE_MODE.md)
+      SITE_MODE: full
       PYTHONPATH: backend
       # the anti-robot challenge (backend/challenge.py) is switched off for the suite; it only works against a database on this very machine
       CHALLENGE_ENFORCE: "0"

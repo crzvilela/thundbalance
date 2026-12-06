@@ -1,4 +1,5 @@
 import { API_URL } from '../config'
+import { optionalAuthFetch } from './optionalAuthFetch'
 
 // The trainers of the site and who is free at a day and hour. Both are public (the trial form is public):
 // the server answers with ids and names only. Nothing about trainers is written in the pages.
@@ -21,7 +22,7 @@ export function loadTrainers() {
 export async function loadAvailableTrainers({ date, time, excludeSessionId }) {
   const query = new URLSearchParams({ time, date })
   if (excludeSessionId) query.set('exclude_session_id', String(excludeSessionId))
-  const response = await fetch(`${API_URL}/available-trainers?${query}`)
+  const response = await optionalAuthFetch(`${API_URL}/available-trainers?${query}`)
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
   const list = await response.json()
   return Array.isArray(list) ? list : []

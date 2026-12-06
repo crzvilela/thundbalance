@@ -20,6 +20,7 @@ import time
 
 import client_erasure
 import monitoring
+import site_mode
 from database import get_connection
 from safe_log import safe_error
 
@@ -151,6 +152,8 @@ def run_daily():
 
 def run_safely():
     """run_daily() that never raises and never runs twice at once."""
+    if site_mode.is_landing():                              # paused while only the landing page is up: it resumes by itself (site_mode.py)
+        return None
     if not _run_lock.acquire(blocking=False):
         return None
     try:

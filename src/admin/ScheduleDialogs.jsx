@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useFeatures } from '../api/features'
 import { useFocusTrap } from './useFocusTrap'
 import { API_URL } from '../config'
+import { optionalAuthFetch } from '../api/optionalAuthFetch'
 import { useAdminText } from './useAdminText'
 import { dayKey, madridWallClock } from './calendar/calendarConfig'
 import { NOTE_MAX } from './scheduleRequests'
@@ -98,7 +99,7 @@ function CounterBody({ item, busy, error, onClose, onConfirm }) {
     setLoading(true)
     try {
       // the trainer's free hours, straight from the database (the server checks again when sending)
-      const response = await fetch(`${API_URL}/trainer/${item.trainer_id}/available-times/${value}`)
+      const response = await optionalAuthFetch(`${API_URL}/trainer/${item.trainer_id}/available-times/${value}`)
       const list = response.ok ? await response.json() : []
       if (mine !== latest.current) return
       const today = dayKey(madridWallClock())

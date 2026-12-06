@@ -29,6 +29,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import calendar_sync
+import site_mode
 import google_calendar as gc
 from database import get_connection
 from emails.dates import now_madrid
@@ -242,7 +243,7 @@ def maybe_reconcile():
     """Called when the admin opens the calendar or the trial sessions: starts a pass in the BACKGROUND (never blocks the request),
     at most once a minute. Returns True when a pass was started."""
     global _last_started
-    if not enabled():
+    if not enabled() or site_mode.is_landing():            # nothing acts on clients and sessions while only the landing page is up (site_mode.py)
         return False
     with _state_lock:
         if time.monotonic() - _last_started < MIN_INTERVAL_SECONDS:
@@ -262,7 +263,7 @@ def start_background():
     def loop():
         time.sleep(FIRST_BACKGROUND_DELAY)
         while True:
-            if enabled():
+            if enabled() and not site_mode.is_landing():
                 _run_safely()
             time.sleep(BACKGROUND_SECONDS)
 

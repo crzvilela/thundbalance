@@ -18,6 +18,7 @@ import PositionFields from './PositionFields'
 import PanelTabs from './PanelTabs'
 import PricingTiersFields from './PricingTiersFields'
 import { useAdminText } from '../../admin/useAdminText'
+import { BOOKING_URL_MAX, bookingUrlOk } from '../../siteMode/booking'
 import './EditorChrome.css'
 import TypographyControls from './TypographyControls'
 import QuickTextStyle from './QuickTextStyle'
@@ -1290,6 +1291,28 @@ function TestimonialMediaPanel({ selection, onClose }) {
 
 // --- Button panel ---------------------------------------------------------------
 
+// "Enlace de reserva" (docs/SITE_MODE.md): where the "Start now" buttons of the landing lead while the site is landing only, and what they say.
+// It is one setting for the whole landing (hero and plans), so it lives with the hero button.
+function BookingFields() {
+  const { content, updateField } = useLandingContent()
+  const { language } = useI18n()
+  const { t } = useAdminText()
+  const booking = content.booking || {}
+  const url = typeof booking.url === 'string' ? booking.url : ''
+  const bad = url.trim() !== '' && !bookingUrlOk(url)
+  return (
+    <FieldGroup hint={t('ed_booking_hint')}>
+      <TextField label={t('ed_booking_url')} value={url} onChange={(v) => updateField('booking.url', v.slice(0, BOOKING_URL_MAX + 50))} />
+      {bad && <p role="alert" className="mt-1 text-xs text-red-300">{t('ed_booking_bad')}</p>}
+      <TextField
+        label={`${t('ed_booking_label')} (${language.toUpperCase()})`}
+        value={resolveText(booking.label, language)}
+        onChange={(v) => updateField('booking.label', setTextForLanguage(booking.label, language, v.slice(0, 60)))}
+      />
+    </FieldGroup>
+  )
+}
+
 function ButtonPanel({ selection, onClose }) {
   const { content, updateField } = useLandingContent()
   const { language, setLanguage, supportedLanguages } = useI18n()
@@ -1323,6 +1346,7 @@ function ButtonPanel({ selection, onClose }) {
         onChange={(v) => set('text', setTextForLanguage(btn.text, language, v))}
       />
       <TextField label="Link / URL" value={btn.link} onChange={(v) => set('link', v)} />
+      {selection.path === 'sections.hero.button' && <BookingFields />}
         </> },
         { key: 'style', label: t('ed_tab_style'), node: <>
       <ColorField label="Background Color" value={btn.bgColor || 'transparent'} onChange={(v) => set('bgColor', v)} />

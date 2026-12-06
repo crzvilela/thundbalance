@@ -49,3 +49,8 @@ pg_dump -U postgres -d thundbalance --schema-only --no-owner --no-privileges --n
 ## Environment variables
 
 `.env.example` (frontend) and `backend/.env.example` (server) list every variable the code reads, with a comment, whether it is required, its default and a false example value. Real values live only in Render and Vercel.
+
+## Modo sitio
+
+The default site mode is `landing` (docs/SITE_MODE.md), which answers 404 to the client and trainer routes. The backend suite therefore runs with `SITE_MODE=full` (set in `.github/workflows/ci.yml`; locally: `SITE_MODE=full python -m unittest discover -p "test_*.py"`). `test_site_mode.py` sets the mode itself and does not depend on it.
+

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { API_URL } from '../config'
+import { optionalAuthFetch } from '../api/optionalAuthFetch'
 
 // The free hours of every weekday with the trainers free at each one (GET /pack-availability, public).
 // With a start date and the pack's weeks, hours a trainer is already booked in that window are left out; without them only the
@@ -13,7 +14,7 @@ export function usePackAvailability({ startDate = '', weeks = 0 } = {}) {
 
   useEffect(() => {
     let current = true
-    fetch(`${API_URL}/pack-availability${query}`)
+    optionalAuthFetch(`${API_URL}/pack-availability${query}`)
       .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json() })
       .then(data => { if (current) setState({ key, data, error: false }) })
       .catch(() => { if (current) setState({ key, data: null, error: true }) })

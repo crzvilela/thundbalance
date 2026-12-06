@@ -63,6 +63,7 @@ from features import client_calendar_enabled, reschedule_min_hours_before
 import admin_access
 import admin_emails
 import admin_entry
+import site_mode
 import admin_overview
 from contact_messages import register_contact_routes
 from trial_notifications import notify_trial_requested
@@ -300,6 +301,13 @@ def _authorization_is_admin(authorization):
 _NOT_FOUND_PATH = "/__not_found__"
 
 
+def _landing_refuses(path, method, authorization):
+    """In landing mode (site_mode.py): is this request one the server does not answer? (False in full mode.)"""
+    if not site_mode.is_landing():
+        return False
+    return not site_mode.allowed(path, method, lambda: _authorization_is_admin(authorization))
+
+
 @app.middleware("http")
 async def admin_shield_and_scan_guard(request: Request, call_next):
     """1. An address that was answered "not found" too many times gets 429 (admin_access.py). 2. /admin and /admin/* do not exist for anybody who is not
@@ -309,6 +317,10 @@ async def admin_shield_and_scan_guard(request: Request, call_next):
     if await run_in_threadpool(admin_access.is_blocked, ip):
         return JSONResponse({"detail": "Too many requests. Please try again later."}, status_code=429, headers={"Retry-After": str(admin_access.BLOCK_SECONDS), **web_safety.SECURITY_HEADERS})
     path = request.scope.get("path", "")
+    if await run_in_threadpool(_landing_refuses, path, request.method, request.headers.get("authorization")):
+        request.scope["path"] = _NOT_FOUND_PATH                  # landing mode: the same 404 as a route that does not exist, with or without a token
+        request.scope["raw_path"] = _NOT_FOUND_PATH.encode()
+        path = _NOT_FOUND_PATH
     if (path == "/admin" or path.startswith("/admin/")) and not await run_in_threadpool(_authorization_is_admin, request.headers.get("authorization")):
         request.scope["path"] = _NOT_FOUND_PATH
         request.scope["raw_path"] = _NOT_FOUND_PATH.encode()
@@ -339,6 +351,7 @@ require_account = require_inbox_user
 
 register_admin_routes(app, require_admin)
 admin_access.register_admin_access_routes(app, require_admin)          # /route-check, /admin/access-path, rotation of the secret path of the panel
+site_mode.register_site_mode_routes(app, require_admin)                   # GET /site-mode and the switch in the panel (docs/SITE_MODE.md)
 admin_entry.register_admin_entry_routes(app, require_admin, lambda: ADMIN_EMAIL)    # the entry by the panel password (docs/ADMIN_ACCESS.md)
 trainer_area.register_trainer_area_routes(app, require_admin, verified_claims, ADMIN_ALL)
 admin_calendar.register_admin_calendar_routes(app, require_admin)

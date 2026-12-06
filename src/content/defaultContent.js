@@ -106,6 +106,13 @@ export const defaultContent = {
   // section object has a `type` field saying which template it uses.
   sectionOrder: ['about', 'services', 'pricing', 'testimonials', 'contact'],
 
+  // The "Start now" button of the landing (docs/SITE_MODE.md): in the "modo sitio" it replaces every booking button (hero and plans) and opens this
+  // page of Google Calendar in a new tab. An empty link means no button at all. https only, up to 300 characters (validated here and on the server).
+  booking: {
+    url: 'https://calendar.google.com/calendar/appointments/schedules/AcZssZ0fZf37iHnQ8qmAdNs5b-_XDnwyMQyGbwTdnQgWMYp9abaGccnlOas4IFVeIUBsM2_BxKi2TMNn',
+    label: ml('Start now', 'Empieza ahora', 'Comença ara')
+  },
+
   sections: {
     navbar: {
       visible: true,

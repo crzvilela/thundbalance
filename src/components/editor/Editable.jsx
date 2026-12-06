@@ -302,11 +302,13 @@ export function EditableImage({
 
 // --- Editable CTA button (text + link + full styling) ----------------------
 
-export function EditableCtaButton({ path, className = '', fallbackClassName = '', onNavigate, style: styleProp }) {
+// `booking` ({ url, label }, docs/SITE_MODE.md) turns it into a link to the booking page: the label of the booking, a new tab, never in the editor.
+export function EditableCtaButton({ path, className = '', fallbackClassName = '', onNavigate, style: styleProp, booking }) {
   const { content, isEditMode, select, selection } = useLandingContent()
   const { language } = useI18n()
   const btn = getPath(content, path, {})
-  const buttonText = resolveText(btn.text, language)
+  const asBooking = Boolean(booking?.url) && !isEditMode
+  const buttonText = asBooking ? booking.label : resolveText(btn.text, language)
   const textPath = `${path}.text`
   const { typography, inlineStyle: textStyle } = buildTextStyle(styleProp, null, content, textPath, 'button')
   useEffect(() => { loadFont(typography.fontFamily) }, [typography.fontFamily])
@@ -335,14 +337,22 @@ export function EditableCtaButton({ path, className = '', fallbackClassName = ''
     if (onNavigate) onNavigate(btn.link)
   }
 
+  const classes = `${className} ${fallbackClassName} ${item.className} editable-typography${Object.values(typography.fontSize).some(Boolean) ? ' has-responsive-size' : ''} border transition-all duration-300 cursor-pointer ${
+    isEditMode && !isSelected ? 'hover:ring-1 hover:ring-emerald-400/60' : ''
+  }`
+  if (asBooking) {
+    return (
+      <a {...item.attrs} href={booking.url} target="_blank" rel="noopener noreferrer" style={style} className={`${classes} inline-block text-center no-underline`}>
+        {buttonText}
+      </a>
+    )
+  }
   return (
     <button
       {...item.attrs}
       onClick={handleClick}
       style={style}
-      className={`${className} ${fallbackClassName} ${item.className} editable-typography${Object.values(typography.fontSize).some(Boolean) ? ' has-responsive-size' : ''} border transition-all duration-300 cursor-pointer ${
-        isEditMode && !isSelected ? 'hover:ring-1 hover:ring-emerald-400/60' : ''
-      }`}
+      className={classes}
     >
       {buttonText}
     </button>

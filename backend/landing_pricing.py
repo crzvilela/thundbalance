@@ -23,6 +23,7 @@ manual `cards` of Prompt 60, or only the three text cards) is converted to `pric
   * it only runs on a Pricing section WITHOUT `prices`, so running it again changes nothing.
 """
 import re
+from urllib.parse import urlparse
 
 from fastapi import HTTPException
 from psycopg2.extras import Json as PgJson
@@ -99,12 +100,39 @@ def _pricing_sections(content):
             if isinstance(section, dict) and (section.get("type") == "pricing" or (key == "pricing" and "type" not in section))]
 
 
+BOOKING_URL_LIMIT = 300
+BOOKING_LABEL_LIMIT = 60
+
+
+def validate_booking(content):
+    """`content.booking` = {"url": "https://...", "label": text}: the "Start now" button of the landing (docs/SITE_MODE.md). The link is empty (no
+    button) or an https address of up to 300 characters, without spaces or control characters; the label is a text of up to 60 characters per
+    language, without < or >. Raises a 422."""
+    booking = content.get("booking") if isinstance(content, dict) else None
+    if booking is None:
+        return
+    if not isinstance(booking, dict):
+        raise _invalid("booking", "Enlace de reserva no válido. / Invalid booking link.")
+    url = booking.get("url", "")
+    if not isinstance(url, str):
+        raise _invalid("booking", "Enlace de reserva no válido. / Invalid booking link.")
+    url = url.strip()
+    if url:
+        parsed = urlparse(url)
+        if (len(url) > BOOKING_URL_LIMIT or parsed.scheme != "https" or not parsed.netloc or any(ch.isspace() or ord(ch) < 32 for ch in url)
+                or "<" in url or ">" in url or '"' in url or "'" in url or "\\" in url):
+            raise _invalid("booking", f"El enlace debe empezar por https:// y tener como máximo {BOOKING_URL_LIMIT} caracteres. / The link must start with https:// and have at most {BOOKING_URL_LIMIT} characters.")
+    if "label" in booking:
+        _check_text("booking", booking.get("label"), BOOKING_LABEL_LIMIT)
+
+
 def validate_content(content):
     """Checks the prices of every Pricing section of a landing content (a section without `prices`, the old format during the
-    migration, is accepted). Raises a 422."""
+    migration, is accepted) and the booking link. Raises a 422."""
     for section in _pricing_sections(content):
         if "prices" in section:
             validate_prices(section["prices"])
+    validate_booking(content)
 
 
 # --------------------------------------------------------------------------------------------- migration

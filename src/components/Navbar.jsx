@@ -15,6 +15,7 @@ import { useUnreadCount, useUnreadPolling } from '../hooks/useUnreadCount'
 import { useRoles } from '../roles/rolesContext'
 import { useBottomNavVisible } from '../utils/clientArea'
 import { ADMIN_EMAIL } from '../config'
+import { useLandingMode } from '../siteMode/useSiteMode'
 // Bundled white vector logo, inlined into the JS so it is there on the very
 // first render: no network request, no wait for the API.
 import logo from '../assets/images/thundbalance-logo.svg?inline'
@@ -54,7 +55,7 @@ function NavbarInner() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
-  const [user, setUser] = useState(currentUser)
+  const [signedUser, setUser] = useState(currentUser)
   const [profilePhoto, setProfilePhoto] = useState(() => currentUser()?.photoURL)
 
   useEffect(() => {
@@ -78,7 +79,7 @@ function NavbarInner() {
   // where the panel lives is known only to the signed-in administrator (GET /me/roles): nobody else gets a link, not even a hidden one
   // The "Admin" button is always there for the administrator's account. Where the panel lives is known once /me/roles has answered; until then (or if that
   // request failed) the button goes to the old address, which takes the signed-in administrator to the panel as soon as the server confirms it (routes/UnknownOrAdmin.jsx).
-  const isAdminAccount = roles?.is_admin === true || Boolean(ADMIN_EMAIL && user && user.email?.trim().toLowerCase() === ADMIN_EMAIL)
+  const isAdminAccount = roles?.is_admin === true || Boolean(ADMIN_EMAIL && signedUser && signedUser.email?.trim().toLowerCase() === ADMIN_EMAIL)
   const adminHref = roles?.is_admin && roles?.admin_path ? `/${roles.admin_path}` : (isAdminAccount ? '/admin' : '')
 
   const [openMenu, setOpenMenu] = useState(false)
@@ -89,6 +90,10 @@ function NavbarInner() {
   const { t } = useI18n()
 
   const { section, isEditMode, isSelected, onSectionClick, visible, theme } = useSectionSelection('navbar')
+
+  // "modo sitio" (docs/SITE_MODE.md): in the landing mode the public menu has no Login, no Register and no "my area" (the editor still shows its labels)
+  const hideAccount = useLandingMode() && !isEditMode
+  const user = hideAccount ? null : signedUser
 
   // The inbox number: only for a signed-in visitor (never in the editor). One light request when the menu appears,
   // on every change of page and every minute while the browser tab is visible.
@@ -308,7 +313,7 @@ function NavbarInner() {
             </div>
           )}
 
-          {!user ? (
+          {hideAccount ? null : !user ? (
 
             <div className="flex items-center gap-1.5 sm:gap-4" style={{ fontFamily: theme.typography.accentFont }}>
 
@@ -451,7 +456,7 @@ function NavbarInner() {
                     {renderNavLink(link, () => setMobileMenuOpen(false), 'block px-6 py-4 hover:bg-white/10 transition duration-200')}
                   </li>
                 ))}
-                {!user && (
+                {!user && !hideAccount && (
                   <li>
                     <Link
                       to="/register"

@@ -1,7 +1,7 @@
 import { lazy, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { API_URL } from '../config'
-import { hasAuthHint } from '../firebase/session'
+import { enableAuth, hasAuthHint } from '../firebase/session'
 import { ADMIN_SEGMENT } from '../admin/adminUrl.js'
 import { useRoles } from '../roles/rolesContext'
 const NotFound = lazy(() => import('../pages/NotFound'))
@@ -51,6 +51,8 @@ export default function UnknownOrAdmin() {
   const asking = looksLikeSecret && signedOut
   const match = useRouteCheck(first, asking)
   const [withEmail, setWithEmail] = useState(false)
+  // the server says this is the secret address: the sign-in code may load now (in the landing mode it stays away from every other page)
+  useEffect(() => { if (match) enableAuth() }, [match])
 
   if (!looksLikeSecret && !oldAddress) return <NotFound />
   if (waitingForRoles) return <Waiting />

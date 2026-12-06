@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n/I18nContext'
 import { useRoles } from '../roles/rolesContext'
+import { useLandingMode } from '../siteMode/useSiteMode'
 import { areaFor, textsFor } from '../i18n/errorPages'
 import logo from '../assets/images/thundbalance-logo.svg?inline'
 import { Button } from '../components/ui'
@@ -12,7 +13,9 @@ export default function NotFound() {
   const { language } = useI18n()
   const rolesState = useRoles()
   const text = textsFor(language)
-  const area = areaFor(rolesState)
+  // in the landing mode only the administrator gets a way back to an area (the client area is switched off)
+  const landing = useLandingMode()
+  const area = landing && !rolesState.roles?.is_admin ? null : areaFor(rolesState)
 
   useEffect(() => {
     document.title = `${text.notFoundTitle} · ThundBalance`

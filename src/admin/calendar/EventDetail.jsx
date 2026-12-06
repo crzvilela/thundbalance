@@ -2,6 +2,7 @@ import Txt from '../Txt'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { API_URL } from '../../config'
+import { optionalAuthFetch } from '../../api/optionalAuthFetch'
 import { adminRequest } from '../api'
 import { useAdminText } from '../useAdminText'
 import { useToast } from '../toastContext'
@@ -72,7 +73,7 @@ export default function EventDetail({ event, onClose, onChanged }) {
     setLoadingTimes(true)
     try {
       // free hours of this trainer, straight from the database
-      const response = await fetch(`${API_URL}/trainer/${props.trainerId}/available-times/${value}`)
+      const response = await optionalAuthFetch(`${API_URL}/trainer/${props.trainerId}/available-times/${value}`)
       const list = response.ok ? await response.json() : []
       const today = dayKey(madridWallClock())
       const nowTime = madridWallClock().toISOString().slice(11, 16)

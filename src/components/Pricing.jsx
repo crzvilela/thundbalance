@@ -4,12 +4,14 @@ import MovableBox from './editor/MovableBox'
 import { useState } from 'react'
 import { useI18n } from '../i18n/I18nContext'
 import SegmentedType from './forms/SegmentedType'
+import { useBooking, BOOKING_LINK } from '../siteMode/booking'
 import { TIERS, hasContent, packFacts, textOf, tierOf } from '../utils/landingPrices'
 
 function Pricing({ sectionId }) {
   const { section, isEditMode, isSelected, onSectionClick, visible, theme } = useSectionSelection(sectionId, 'Pricing')
   const { t, language } = useI18n()
   const [sessionType, setSessionType] = useState('individual')
+  const booking = useBooking()          // landing mode: every plan button is "Start now" and opens the booking page (docs/SITE_MODE.md)
 
   if (!visible && !isEditMode) return null
 
@@ -126,6 +128,20 @@ function Pricing({ sectionId }) {
                   </ul>
                 )}
 
+                {booking.landing && !isEditMode ? (booking.url && (
+                  <a
+                    href={booking.url}
+                    {...BOOKING_LINK}
+                    style={{ fontFamily: theme.typography.accentFont }}
+                    className={`inline-block border px-6 py-3 uppercase text-sm tracking-[3px] no-underline transition duration-300 ${
+                      highlighted
+                        ? 'border-white hover:bg-white hover:text-black'
+                        : 'border-black hover:bg-black hover:text-white'
+                    }`}
+                  >
+                    {booking.label}
+                  </a>
+                )) : (
                 <EditableText
                   as="button"
                   path={`${planPath}.buttonText`}
@@ -138,6 +154,7 @@ function Pricing({ sectionId }) {
                       : 'border-black hover:bg-black hover:text-white'
                   }`}
                 />
+                )}
               </div>
               </MovableBox>
             )

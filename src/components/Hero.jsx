@@ -7,10 +7,12 @@ import {
 } from './editor/Editable'
 import { SectionBackgroundImage, sectionBackgroundStyle } from './editor/SectionBackground'
 import { useRoles } from '../roles/rolesContext'
+import { useBooking } from '../siteMode/booking'
 
 function Hero() {
   const navigate = useNavigate()
   const { isTrainerOnly } = useRoles()
+  const booking = useBooking()          // landing mode: the button is "Start now" and opens the booking page (docs/SITE_MODE.md); no link, no button
   const { section, isEditMode, isSelected, onSectionClick, visible, theme } = useSectionSelection('hero')
 
   if (!visible && !isEditMode) return null
@@ -61,13 +63,14 @@ function Hero() {
         />
 
         {/* the "book a trial session" button is for visitors and clients, not for a trainer (never hidden in the editor) */}
-        {(!isTrainerOnly || isEditMode) && (
+        {(!isTrainerOnly || isEditMode) && (!booking.landing || isEditMode || booking.url) && (
           <div className="mt-10 flex justify-center">
             <EditableCtaButton
               path="sections.hero.button"
               style={{ fontFamily: theme.typography.accentFont }}
               className="px-10 py-4 uppercase text-sm tracking-[3px] hover:scale-105 hover:tracking-[5px]"
               onNavigate={(link) => navigate(link || '/trial-session')}
+              booking={booking.landing && booking.url ? booking : undefined}
             />
           </div>
         )}

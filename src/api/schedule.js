@@ -1,4 +1,5 @@
 import { API_URL } from '../config'
+import { optionalAuthFetch } from './optionalAuthFetch'
 
 // Times offered on a date, plus the small trick that makes the form feel fast:
 // the server sleeps when nobody uses it (free plan), so the page wakes it up
@@ -26,7 +27,7 @@ async function request(path) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
-    const response = await fetch(`${API_URL}${path}`, { signal: controller.signal })
+    const response = await optionalAuthFetch(`${API_URL}${path}`, { signal: controller.signal })
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     return await response.json()
   } finally {
