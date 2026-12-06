@@ -45,7 +45,7 @@ export default function SystemStatus() {
       {storage.data && (
         <p role={storage.data.warning ? 'alert' : 'status'} className={`mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-2.5 text-sm ${storage.data.warning ? 'border-amber-400/30 bg-amber-400/10 text-amber-100' : 'border-white/10 text-gray-300'}`}>
           <span>{t('img_space')}: <strong className="tabular-nums">{formatBytes(storage.data.total_bytes, language)}</strong> / {formatBytes(storage.data.warn_bytes, language)}{storage.data.warning ? ` · ${t('img_space_warning')}` : ''}</span>
-          <Link to={adminUrl('/images')} className="font-semibold underline underline-offset-2 hover:text-white">{t('img_open')}</Link>
+          <Link to={adminUrl('/images')} className="tap-target font-semibold underline underline-offset-2 hover:text-white">{t('img_open')}</Link>
         </p>
       )}
 

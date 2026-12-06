@@ -25,10 +25,10 @@ if (!/^[a-z0-9]{14}$/.test(secret || '')) { console.log('FAIL the administrator 
 // [name, path, who]. The landing editor is a desktop canvas and is not part of this.
 const PAGES = [
   ['landing', '/', 'none'], ['login', '/login', 'none'], ['register', '/register', 'none'], ['trial-session', '/trial-session', 'none'], ['privacy', '/privacy', 'none'],
-  ['terms', '/terms', 'none'], ['not-found', '/zzz-nothing', 'none'],
+  ['terms', '/terms', 'none'], ['cookies', '/cookies', 'none'], ['legal-notice', '/legal-notice', 'none'], ['cancellations', '/cancellations', 'none'], ['not-found', '/zzz-nothing', 'none'],
   ['c:dashboard', '/dashboard', 'client'], ['c:my-sessions', '/my-sessions', 'client'], ['c:messages', '/messages', 'client'], ['c:profile', '/profile', 'client'],
-  ['c:training-request', '/training-request', 'client'],
-  ...['', '/requests', '/trials', '/messages', '/sent-messages', '/clients', '/trainers', '/calendar', '/schedule', '/plans', '/videos', '/system', '/legal']
+  ['c:training-request', '/training-request', 'client'], ['c:training-tips', '/training-tips', 'client'],
+  ...['', '/requests', '/trials', '/messages', '/sent-messages', '/clients', '/trainers', '/calendar', '/schedule', '/plans', '/videos', '/system', '/images', '/legal']
     .map(path => [`a:${path.slice(1) || 'overview'}`, `/${secret}${path}`, 'admin']),
 ]
 
