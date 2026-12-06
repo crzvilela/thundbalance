@@ -138,7 +138,7 @@ export default function Overview() {
       <Card key="pending" className={`p-6 ${SPAN[span]}`}>
         <div className="mb-4 flex items-center justify-between">
           <Editable as="h2" keyPath="overview:pending" defaultText={t('pending_title')} className="text-lg font-semibold" />
-          <Link to={adminUrl('/requests')} className="inline-flex min-h-[44px] items-center text-sm text-emerald-300 hover:text-emerald-200"><Txt id="overview.view_all" /> →</Link>
+          <Link to={adminUrl('/requests')} className="inline-flex min-h-[44px] items-center whitespace-nowrap text-sm text-emerald-300 hover:text-emerald-200"><Txt id="overview.view_all" /> →</Link>
         </div>
         {requestsResource.error
           ? <ErrorState message={t('load_error')} retryLabel={t('retry')} onRetry={requestsResource.reload} />

@@ -58,3 +58,11 @@ test('the page title is fluid, the keyboard scroll exists and the bottom navigat
   assert.match(readFileSync(join(src, 'routes/AppRoutes.jsx'), 'utf8'), /<BottomNav \/>/)
   assert.match(readFileSync(join(src, 'components/Navbar.jsx'), 'utf8'), /pt-\[max\(1rem,env\(safe-area-inset-top\)\)\]/)         // the top bar clears the notch
 })
+
+test('a grid without columns cannot push the page sideways, and the three prices stack until a desktop', () => {
+  assert.match(css, /@layer base \{\s*\.grid, \.inline-grid \{ grid-template-columns: minmax\(0, 1fr\); \}/)
+  const pricing = readFileSync(join(src, 'components/Pricing.jsx'), 'utf8')
+  assert.match(pricing, /grid-cols-1[^"]*lg:grid-cols-3/)
+  assert.doesNotMatch(pricing, /md:grid-cols-3/)                     // at 768 px three columns cut the price
+  assert.match(readFileSync(join(root, 'tests/responsive/responsive.mjs'), 'utf8'), /const vw = document\.documentElement\.clientWidth/)
+})

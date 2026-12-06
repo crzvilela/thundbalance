@@ -81,7 +81,7 @@ export default function BusinessPanel({ sessions, trials }) {
                 <h3 className="text-lg font-semibold"><Txt id="overview.biz_end_title" /></h3>
                 <p className="text-sm text-gray-500"><Txt id="overview.biz_end_sub" /></p>
               </div>
-              <Link to={adminUrl('/clients?filter=ending')} className="inline-flex min-h-[44px] items-center text-sm text-emerald-300 hover:text-emerald-200"><Txt id="overview.view_all" /> →</Link>
+              <Link to={adminUrl('/clients?filter=ending')} className="inline-flex min-h-[44px] items-center whitespace-nowrap text-sm text-emerald-300 hover:text-emerald-200"><Txt id="overview.view_all" /> →</Link>
             </div>
             {clientsResource.error
               ? <ErrorState message={t('load_error')} retryLabel={t('retry')} onRetry={clientsResource.reload} />

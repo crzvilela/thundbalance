@@ -77,6 +77,12 @@ html {
   scroll-behavior: smooth;
 }
 
+/* A grid without columns has one automatic column that grows to its widest child (a date field, a long label) and pushes the page sideways on a phone.
+   One column that can shrink instead; any grid-cols-* utility (a higher layer) still wins. */
+@layer base {
+  .grid, .inline-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 .react-calendar {
 
   width: 100%;
@@ -262,4 +268,34 @@ html { scroll-padding-block: 6rem; }
 /* The client area has a bottom navigation on a phone (components/BottomNav.jsx): the page leaves room for it. */
 @media (max-width: 767px) {
   body.has-bottom-nav { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+}
+
+/* ---- Final polish (docs/DESIGN.md) ---- */
+
+/* The sections of the landing fade in as they enter the screen. Only where the browser can do it with CSS alone (no script), only for whoever has not asked
+   for less motion, and only opacity (a transform would trap the fixed layers inside a section). The first section (the hero) is already there. */
+@keyframes tb-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .landing-reveal > section {
+      animation: tb-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 30%;
+    }
+  }
+}
+
+/* A button that is sending: the spinner is drawn after its label (the buttons of the editable landing; <Button loading> has its own). */
+@keyframes tb-spin { to { transform: rotate(360deg); } }
+.btn-busy[aria-busy="true"]::after {
+  content: "";
+  display: inline-block;
+  width: .9em;
+  height: .9em;
+  margin-left: .75rem;
+  vertical-align: -.1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: tb-spin .7s linear infinite;
 }

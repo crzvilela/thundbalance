@@ -320,7 +320,7 @@ function NavbarInner() {
               <Link
                 to="/login"
                 {...prefetchHandlers('login')}
-                className="inline-flex items-center min-h-[44px] hover:text-gray-400 transition duration-300 uppercase text-xs md:text-sm px-2"
+                className="inline-flex items-center whitespace-nowrap min-h-[44px] hover:text-gray-400 transition duration-300 uppercase text-xs md:text-sm px-2"
               >
                 <EditableText as="span" path="sections.navbar.labels.login" label="Navbar Login" />
               </Link>

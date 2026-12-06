@@ -34,7 +34,8 @@ const PAGES = [
 
 // What the page itself tells us (runs in the browser).
 function inspect() {
-  const vw = window.innerWidth
+  // clientWidth, not innerWidth: on a phone Chrome widens innerWidth to fit overflowing content, which hid exactly the overflow this test looks for
+  const vw = document.documentElement.clientWidth
   const visible = (el) => {
     const r = el.getBoundingClientRect()
     if (r.width < 1 || r.height < 1) return false

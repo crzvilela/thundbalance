@@ -29,7 +29,7 @@ function readTheme() {
 }
 
 const linkClass = ({ isActive }) =>
-  `group flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2 text-sm lg:min-h-10 font-medium transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${
+  `group flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2 text-sm lg:pointer-fine:min-h-10 font-medium transition-all duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${
     isActive
       ? 'bg-emerald-400/10 text-emerald-300 shadow-[inset_0_0_0_1px_rgba(52,211,153,0.2)]'
       : 'text-gray-400 hover:bg-white/5 hover:text-white'

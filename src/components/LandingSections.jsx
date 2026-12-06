@@ -40,6 +40,8 @@ export default function LandingSections() {
   return (
     <>
       <Hero />
+      {/* `contents`: the wrapper takes no box. In the editor the sections do not fade in, they are always fully visible. */}
+      <div className={isEditMode ? 'contents' : 'contents landing-reveal'}>
 
       {order.map((id) => {
         const section = content.sections[id]
@@ -49,6 +51,7 @@ export default function LandingSections() {
         const SectionComponent = SECTION_COMPONENTS[section.type]
         return SectionComponent ? <SectionComponent key={id} sectionId={id} /> : null
       })}
+      </div>
     </>
   )
 }

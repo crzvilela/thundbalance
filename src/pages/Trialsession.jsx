@@ -315,7 +315,7 @@ function TrialSession() {
           <form ref={formRef} onSubmit={handleSubmit} noValidate className="rounded-3xl border border-white/10 bg-white/[0.025] p-6 md:p-10">
             {/* Anti-bot trap: a checkbox off screen. Autofill and password managers fill text fields but never tick a checkbox, so a real visitor can not trip it. */}
             <input type="checkbox" name="tb_hp_field" id="tb_hp_field" tabIndex={-1} autoComplete="off" aria-hidden="true" checked={Boolean(form.hp)} onChange={(event) => setForm(current => ({ ...current, hp: event.target.checked ? '1' : '' }))} style={{ position: 'absolute', left: '-10000px', width: 1, height: 1, opacity: 0 }} />
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="md:col-span-2">
                 <SessionTypeSection
                   value={{ type: form.type, name: form.secondName, email: form.secondEmail }}
