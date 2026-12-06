@@ -482,6 +482,9 @@ monitoring_routes.register_monitoring_routes(app, require_admin)      # /client-
 admin_overview.register_double_booking_routes(app, require_admin)       # /admin/double-bookings (slot_guard.py)
 admin_overview.register_overview_routes(app, require_admin)                 # /admin/overview/today (the "Hoy" screen in one request)
 
+import account_cleanup
+account_cleanup.register_account_cleanup_routes(app, require_admin, lambda: _admin_group())       # "Limpiar cuentas de prueba" (docs/SITE_MODE.md)
+
 # defined further down: looked up when a request arrives
 privacy.register_privacy_routes(
     app, require_admin, require_client, lambda claims: _own_user_id(claims), lambda claims: is_email_verified(claims),

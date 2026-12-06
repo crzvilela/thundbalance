@@ -77,3 +77,17 @@ Painel → Estado do sistema → Modo del sitio → «Pasar al sitio completo»,
 | `ADMIN_EMAILS` | Administradores adicionais (lista separada por vírgulas). |
 | `ADMIN_ENTRY_PATH`, `ADMIN_BOOTSTRAP_PASSWORD` | Endereço secreto e palavra-passe inicial do painel. |
 | Credenciais de administração do Firebase | Necessárias para a entrada com palavra-passe. |
+
+## Limpieza de cuentas de prueba (apagar as contas de teste)
+
+Painel → Estado do sistema → **Limpiar cuentas de prueba** (só administrador, ES/EN). Apaga as contas de clientes que eram só de teste, uma a uma, com o **mesmo apagamento completo** de «Eliminar cliente» (eventos do Google Calendar das sessões e trials dessa conta, base de dados, fotos, conta do Firebase e perfil). Não envia nenhum e-mail (os eventos do Calendar saem em silêncio).
+
+1. **Passo 1, cópia:** «Descargar la copia» gera um zip com a exportação (página legível + JSON técnico, uma pasta `cliente-N` por conta) de todas as contas apagáveis. Marque «He descargado la copia» e continue (o servidor só aceita a confirmação depois de ter gerado a cópia; vale 24 h; gerar outra cópia obriga a confirmar de novo).
+2. **Passo 2, simulação:** lista as contas (nome e e-mail abreviados, nº de packs, sessões e eventos do Calendar, intervalo de datas), o que fica e uma caixa por conta para **desmarcar** as que quiser manter.
+3. **Passo 3, execução:** escreva **BORRAR**. O servidor apaga em segundo plano; o ecrã mostra o progresso e o relatório final (apagadas, falhadas e em que passo parou cada falha). Se falhar a meio (Firebase, Calendar), o estado fica consistente (o perfil é a última coisa que sai) e «Reintentar las fallidas» continua o mesmo trabalho; correr outra vez não faz nada nem dá erro.
+
+Segurança: a conta do administrador (qualquer endereço de `ADMIN_EMAIL`/`ADMIN_EMAILS` e o uid Firebase do administrador principal) nunca é apagável: fica fora da lista e é recusada de novo antes de cada apagamento, mesmo numa chamada direta à API. Se `ADMIN_EMAIL` não estiver definido ou o uid não se resolver, a ferramenta recusa listar, copiar e executar (409). A execução sem cópia confirmada ou sem a palavra exata `BORRAR` é recusada. Em `admin_audit_log` fica só a ação (`account_cleanup_backup`, `_start`, `_end`), contagens e o uid abreviado (6 caracteres); o apagamento de cada conta regista, como sempre, apenas o número do cliente.
+
+**O que fica:** o administrador, treinadores, o catálogo de packs, horários, configurações, o conteúdo da landing, o `admin_audit_log` e as mensagens de contacto cujo e-mail não é o de uma conta apagada. **Atenção:** como no apagamento normal, os packs **vendidos** às contas apagadas ficam **anonimizados** (sem nome, e-mail nem ligação à conta) por serem contabilidade; as mensagens de contacto, os pedidos de sessão de prova e os registos de e-mail com o e-mail da conta apagada **são apagados**.
+
+Código: `backend/account_cleanup.py` (testes: `backend/test_account_cleanup.py`), ecrã `src/admin/AccountCleanup.jsx` (testes: `src/admin/accountCleanup.spec.jsx`). Tabelas (criadas de forma idempotente): `account_cleanup_state`, `account_cleanup_runs`, `account_cleanup_items` (só números e estados).

@@ -6,6 +6,7 @@ import { useToast } from '../toastContext'
 import { Badge, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui'
 import AccessPath from '../AccessPath'
 import SiteModeBlock from '../SiteModeBlock'
+import AccountCleanup from '../AccountCleanup'
 import DoubleBookings from '../DoubleBookings'
 import { Link } from 'react-router-dom'
 import { adminUrl } from '../adminUrl'
@@ -50,6 +51,7 @@ export default function SystemStatus() {
 
       <AccessPath />
       <SiteModeBlock />
+      <AccountCleanup />
 
       <section className="mb-6 grid gap-4 sm:grid-cols-2" aria-label={t('sys_summary')}>
         <Card className="p-5">
